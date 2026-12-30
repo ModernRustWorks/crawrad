@@ -64,6 +64,12 @@ fn the_types_of_each_database_find_their_kind() {
         ("mysql", "enum", "Text"),
         ("sqlserver", "tinyint", "Integer"),
         ("sqlserver", "bit", "Bool"),
+        ("firebird", "BLOB SUB_TYPE TEXT", "Text"),
+        ("firebird", "BLOB", "Bytes"),
+        ("firebird", "DOUBLE PRECISION", "Real"),
+        ("firebird", "DECFLOAT(34)", "Decimal"),
+        ("firebird", "INT128", "Integer"),
+        ("firebird", "TIMESTAMP WITH TIME ZONE", "DateTime"),
         ("sqlserver", "uniqueidentifier", "Uuid"),
         ("sqlserver", "datetime2", "DateTime"),
     ] {

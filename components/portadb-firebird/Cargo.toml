@@ -1,0 +1,20 @@
+[package]
+name = "portadb-firebird"
+publish = false
+version = "0.1.0"
+edition = "2024"
+authors = ["PortaDB Contributors"]
+description = "PortaDB provider: Firebird through rsfbclient, with no library of Firebird on the machine"
+license = "MIT OR Apache-2.0"
+keywords = ["database", "sql", "portadb"]
+categories = ["database"]
+
+[dependencies]
+portadb-core = { path = "../portadb-core" }
+percent-encoding = "2"
+rsfbclient = { version = "0.31", default-features = false, features = ["pure_rust"] }
+tokio = { version = "1.43", features = ["rt"] }
+url = "2"
+
+[dev-dependencies]
+tokio = { version = "1.43", features = ["full"] }

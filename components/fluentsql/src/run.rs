@@ -203,6 +203,7 @@ fn dialect_of(database: Database) -> Result<Dialect, Error> {
         Database::Postgres => Ok(Dialect::Postgres),
         Database::MySql => Ok(Dialect::MySql),
         Database::SqlServer => Ok(Dialect::SqlServer),
+        Database::Firebird => Ok(Dialect::Firebird),
         other => Err(Error::QueryError(format!("{other} takes no SQL"))),
     }
 }

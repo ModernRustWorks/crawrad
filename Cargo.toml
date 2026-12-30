@@ -60,6 +60,7 @@ members = [
     "components/portadb-postgres",
     "components/portadb-mysql",
     "components/portadb-mssql",
+    "components/portadb-firebird",
     "components/portadb-redis",
     "components/portadb-rusqlite",
     "components/portadb-sqlite",

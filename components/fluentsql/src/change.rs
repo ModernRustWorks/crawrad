@@ -216,14 +216,41 @@ impl Insert {
         placeholders: Placeholders,
     ) -> Result<Vec<Statement>, Error> {
         let columns = self.rows.first().map_or(0, Vec::len).max(1);
-        let rows = (dialect.most_params() / columns)
+        let most = (dialect.most_params() / columns)
             .min(dialect.most_rows())
             .max(1);
-        if self.rows.len() <= rows {
+        let room = |row: &[Assignment]| -> usize {
+            row.iter()
+                .map(|value| match &value.value.0 {
+                    Piece::Param { value, .. } => dialect.bytes(value),
+                    _ => 0,
+                })
+                .sum()
+        };
+        let mut batches: Vec<&[Vec<Assignment>]> = Vec::new();
+        let mut rest = self.rows.as_slice();
+        while !rest.is_empty() {
+            let mut left = dialect.most_bytes();
+            let fits = rest
+                .iter()
+                .take(most)
+                .take_while(|row| match left.checked_sub(room(row)) {
+                    Some(after) => {
+                        left = after;
+                        true
+                    }
+                    None => false,
+                })
+                .count();
+            let (batch, after) = rest.split_at(fits.max(1));
+            batches.push(batch);
+            rest = after;
+        }
+        if batches.len() < 2 {
             return Ok(vec![self.to_sql_with(dialect, placeholders)?]);
         }
-        self.rows
-            .chunks(rows)
+        batches
+            .into_iter()
             .map(|rows| {
                 let batch = Insert {
                     into: self.into,

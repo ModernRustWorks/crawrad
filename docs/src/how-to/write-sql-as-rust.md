@@ -3,7 +3,7 @@
 A **Dataset** needs no code to show and edit rows. This page is for the other
 queries: a report, a search with many fields, an import. **FluentSQL** writes
 them with the tables and columns as Rust names, so a wrong name does not
-compile, and one query works in SQLite, PostgreSQL, MySQL and SQL Server.
+compile, and one query works in SQLite, PostgreSQL, MySQL, SQL Server and Firebird.
 
 ## Add it to the project
 
@@ -142,6 +142,24 @@ A column may be `NULL` until it is `required()`. MySQL has no `if_absent` for an
 When a new version of the program needs another column, `add_column` adds it to a table
 that has rows, and there are `change_column`, `rename_column`, `drop_column`,
 `rename_table`, `create_view`, `drop_table`, `drop_index` and `drop_view`.
+
+## With Firebird
+
+It is the feature `firebird` of `portadb`, and the address is
+`firebird://user:password@host/database`, with an alias of the server or the path of a
+file. It needs Firebird 3 or newer, and no `fbclient.dll` on the machine.
+
+Firebird has no `intersect` nor `except`, renames no table, and its indexes go all up or all
+down. FluentSQL says so in the error, before the statement leaves the program. A name in the
+query is written between quotes, so a table made with `CREATE TABLE CUSTOMERS` is
+`CUSTOMERS` in the declaration too; in Rust it may have another name:
+
+```rust,ignore
+fluentsql::table! {
+    #[name = "CUSTOMERS"]
+    customers { #[name = "ID"] id: Integer, #[name = "NAME"] name: Text }
+}
+```
 
 ## See the SQL
 

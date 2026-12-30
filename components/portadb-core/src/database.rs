@@ -14,6 +14,8 @@ pub enum Database {
     MySql,
     /// Microsoft SQL Server relational database.
     SqlServer,
+    /// Firebird.
+    Firebird,
     /// Redis in-memory key-value data structure store.
     Redis,
 }
@@ -27,6 +29,7 @@ impl Database {
             Self::Postgres => "postgres",
             Self::MySql => "mysql",
             Self::SqlServer => "sqlserver",
+            Self::Firebird => "firebird",
             Self::Redis => "redis",
         }
     }
@@ -55,6 +58,8 @@ impl Database {
             Some(Self::MySql)
         } else if lower.starts_with("mssql:") || lower.starts_with("sqlserver:") {
             Some(Self::SqlServer)
+        } else if lower.starts_with("firebird:") {
+            Some(Self::Firebird)
         } else if lower.starts_with("redis:") || lower.starts_with("rediss:") {
             Some(Self::Redis)
         } else {

@@ -143,6 +143,21 @@ impl Capabilities {
         }
     }
 
+    /// Capabilities for Firebird.
+    #[must_use]
+    pub const fn firebird() -> Self {
+        Self {
+            transactions: true,
+            savepoints: true,
+            relational_ddl: true,
+            joins: true,
+            sql_queries: true,
+            key_value: false,
+            returning: true,
+            prepared_statements: true,
+        }
+    }
+
     /// Capabilities for the In-Memory mock driver.
     #[must_use]
     pub const fn memory() -> Self {

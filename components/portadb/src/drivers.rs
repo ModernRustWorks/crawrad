@@ -35,6 +35,11 @@ pub use portadb_mssql as mssql;
 #[cfg(feature = "mssql")]
 pub use portadb_mssql::{Connection as MsSqlConnection, Driver as MsSqlDriver};
 
+#[cfg(feature = "firebird")]
+pub use portadb_firebird as firebird;
+#[cfg(feature = "firebird")]
+pub use portadb_firebird::{Connection as FirebirdConnection, Driver as FirebirdDriver};
+
 pub use portadb_redis as redis;
 pub use portadb_redis::{Connection as RedisConnection, Driver as RedisDriver};
 

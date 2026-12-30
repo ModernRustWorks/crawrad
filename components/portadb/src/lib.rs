@@ -80,8 +80,8 @@ pub use capability::{Capabilities, Feature};
 pub use connection::Connection;
 pub use database::Database;
 pub use dialect::{
-    Dialect, MySqlDialect, PostgresDialect, PreparedQuery, SqlServerDialect, SqliteDialect,
-    dialect_for,
+    Dialect, FirebirdDialect, MySqlDialect, PostgresDialect, PreparedQuery, SqlServerDialect,
+    SqliteDialect, dialect_for,
 };
 pub use driver::{Driver, DriverConnection, DriverRegistry, DriverTransaction};
 pub use dyn_driver::{DynConnection, DynDriver, DynDriverConnection};
@@ -106,6 +106,8 @@ pub use view::{
 };
 
 // Driver exports
+#[cfg(feature = "firebird")]
+pub use drivers::FirebirdDriver;
 #[cfg(feature = "memory")]
 pub use drivers::MemoryDriver;
 pub use drivers::RedisDriver;

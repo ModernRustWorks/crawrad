@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::value::Value;
+
 /// The database a statement is written for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
@@ -12,6 +14,8 @@ pub enum Dialect {
     MySql,
     /// SQL Server 2012 or newer.
     SqlServer,
+    /// Firebird 3 or newer.
+    Firebird,
 }
 
 impl Dialect {
@@ -19,7 +23,7 @@ impl Dialect {
     #[must_use]
     pub fn quote(self, name: &str) -> String {
         let (open, close) = match self {
-            Dialect::Sqlite | Dialect::Postgres => ('"', '"'),
+            Dialect::Sqlite | Dialect::Postgres | Dialect::Firebird => ('"', '"'),
             Dialect::MySql => ('`', '`'),
             Dialect::SqlServer => ('[', ']'),
         };
@@ -33,7 +37,7 @@ impl Dialect {
     pub(crate) const fn most_params(self) -> usize {
         match self {
             Dialect::Sqlite => 32_766,
-            Dialect::Postgres | Dialect::MySql => 65_535,
+            Dialect::Postgres | Dialect::MySql | Dialect::Firebird => 65_535,
             // The documented 2100 counts the statement and the list of its parameters,
             // which the drivers send as two more.
             Dialect::SqlServer => 2_098,
@@ -44,9 +48,41 @@ impl Dialect {
     pub(crate) const fn most_rows(self) -> usize {
         match self {
             Dialect::SqlServer => 1_000,
+            // Each is a query of its own there, and a statement has at most 256 of them.
+            Dialect::Firebird => 250,
             _ => usize::MAX,
         }
     }
+}
+
+impl Dialect {
+    /// How much room the parameters of one statement have, in bytes.
+    pub(crate) const fn most_bytes(self) -> usize {
+        match self {
+            Dialect::Firebird => 65_000,
+            _ => usize::MAX,
+        }
+    }
+
+    /// The room `value` takes of it: a text, that of the longest one its type holds.
+    pub(crate) fn bytes(self, value: &Value) -> usize {
+        match (self, value) {
+            (Dialect::Firebird, Value::Text(text)) => match text_size(text) {
+                Some(size) => 4 * size + 8,
+                None => 16,
+            },
+            (Dialect::Firebird, _) => 16,
+            _ => 0,
+        }
+    }
+}
+
+/// The size of the `VARCHAR` Firebird gets `text` in, or `None` when only a `BLOB` holds it.
+/// A few sizes, so that the same query with another text is the same statement.
+pub(crate) fn text_size(text: &str) -> Option<usize> {
+    const MOST: usize = 8_191;
+    let count = text.chars().count();
+    (count <= MOST).then(|| count.next_power_of_two().clamp(16, MOST))
 }
 
 impl fmt::Display for Dialect {
@@ -56,6 +92,7 @@ impl fmt::Display for Dialect {
             Dialect::Postgres => "PostgreSQL",
             Dialect::MySql => "MySQL",
             Dialect::SqlServer => "SQL Server",
+            Dialect::Firebird => "Firebird",
         })
     }
 }

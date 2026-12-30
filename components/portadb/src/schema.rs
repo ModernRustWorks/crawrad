@@ -75,6 +75,16 @@ impl SchemaInspector {
                 }
                 Ok(tables)
             }
+            Database::Firebird => {
+                // The names are kept with blanks after them.
+                let rows = engine
+                    .query(
+                        "SELECT TRIM(rdb$relation_name) AS \"table_name\" FROM rdb$relations WHERE COALESCE(rdb$system_flag, 0) = 0 AND rdb$view_blr IS NULL AND TRIM(rdb$relation_name) NOT LIKE '!_portadb!_%' ESCAPE '!' ORDER BY 1",
+                        &params![],
+                    )
+                    .await?;
+                rows.iter().map(|row| row.get("table_name")).collect()
+            }
             Database::Redis => {
                 // In Redis, abstract keys as a single 'keys' or 'kv' collection
                 Ok(vec!["kv".to_string()])
@@ -201,6 +211,24 @@ impl SchemaInspector {
                 }
                 Ok(schema)
             }
+            Database::Firebird => {
+                let rows = engine
+                    .query(FIREBIRD_COLUMNS, &params![("table", table)])
+                    .await?;
+                let mut schema = TableSchema::new();
+                for r in rows {
+                    let declared: String = r.get("type_name")?;
+                    let nullable = r.get::<i64>("needed")? == 0;
+                    let data_type = map_firebird_type(&declared);
+                    let mut col = ColumnDef::new(r.get::<String>("name")?, data_type, nullable)
+                        .declared(declared);
+                    if r.get::<i64>("in_key")? > 0 {
+                        col = col.primary_key();
+                    }
+                    schema = schema.with_column(col);
+                }
+                Ok(schema)
+            }
             Database::Redis => {
                 // Key-value default schema (no primary key guessing).
                 let schema = TableSchema::new()
@@ -209,6 +237,51 @@ impl SchemaInspector {
                 Ok(schema)
             }
         }
+    }
+}
+
+/// The columns of a table of Firebird, whose types are kept as numbers.
+const FIREBIRD_COLUMNS: &str = "\
+SELECT TRIM(c.rdb$field_name) AS \"name\", \
+    TRIM(CASE f.rdb$field_type \
+        WHEN 7 THEN DECODE(COALESCE(f.rdb$field_sub_type, 0), 0, 'SMALLINT', 'NUMERIC') \
+        WHEN 8 THEN DECODE(COALESCE(f.rdb$field_sub_type, 0), 0, 'INTEGER', 'NUMERIC') \
+        WHEN 16 THEN DECODE(COALESCE(f.rdb$field_sub_type, 0), 0, 'BIGINT', 'NUMERIC') \
+        WHEN 26 THEN DECODE(COALESCE(f.rdb$field_sub_type, 0), 0, 'INT128', 'NUMERIC') \
+        WHEN 10 THEN 'FLOAT' \
+        WHEN 27 THEN 'DOUBLE PRECISION' \
+        WHEN 24 THEN 'DECFLOAT(16)' \
+        WHEN 25 THEN 'DECFLOAT(34)' \
+        WHEN 12 THEN 'DATE' \
+        WHEN 13 THEN 'TIME' \
+        WHEN 28 THEN 'TIME WITH TIME ZONE' \
+        WHEN 35 THEN 'TIMESTAMP' \
+        WHEN 29 THEN 'TIMESTAMP WITH TIME ZONE' \
+        WHEN 23 THEN 'BOOLEAN' \
+        WHEN 14 THEN 'CHAR(' || f.rdb$character_length || ')' \
+        WHEN 37 THEN 'VARCHAR(' || f.rdb$character_length || ')' \
+        WHEN 261 THEN DECODE(f.rdb$field_sub_type, 1, 'BLOB SUB_TYPE TEXT', 'BLOB') \
+        ELSE 'UNKNOWN' END) AS \"type_name\", \
+    MAXVALUE(COALESCE(c.rdb$null_flag, 0), COALESCE(f.rdb$null_flag, 0)) AS \"needed\", \
+    (SELECT COUNT(*) FROM rdb$relation_constraints k \
+        JOIN rdb$index_segments s ON s.rdb$index_name = k.rdb$index_name \
+        WHERE k.rdb$relation_name = c.rdb$relation_name \
+            AND k.rdb$constraint_type = 'PRIMARY KEY' \
+            AND s.rdb$field_name = c.rdb$field_name) AS \"in_key\" \
+FROM rdb$relation_fields c \
+JOIN rdb$fields f ON f.rdb$field_name = c.rdb$field_source \
+WHERE c.rdb$relation_name = :table \
+ORDER BY c.rdb$field_position";
+
+fn map_firebird_type(declared: &str) -> DataType {
+    match declared {
+        "SMALLINT" | "INTEGER" | "BIGINT" | "INT128" => DataType::Integer,
+        "NUMERIC" | "FLOAT" | "DOUBLE PRECISION" | "DECFLOAT(16)" | "DECFLOAT(34)" => {
+            DataType::Real
+        }
+        "BOOLEAN" => DataType::Boolean,
+        "BLOB" => DataType::Blob,
+        _ => DataType::Text,
     }
 }
 

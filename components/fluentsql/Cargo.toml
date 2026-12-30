@@ -21,7 +21,7 @@ portadb = ["dep:portadb"]
 # The tests run what it writes on the databases themselves.
 [dev-dependencies]
 fluentsql = { path = ".", features = ["portadb"] }
-portadb = { path = "../portadb", features = ["rusqlite", "sqlx-postgres", "sqlx-mysql", "mssql"] }
+portadb = { path = "../portadb", features = ["rusqlite", "sqlx-postgres", "sqlx-mysql", "mssql", "firebird"] }
 tokio = { version = "1.43", features = ["macros", "rt-multi-thread"] }
 
 [lints]

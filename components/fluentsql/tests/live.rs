@@ -1,8 +1,8 @@
-//! The same queries on the four databases, with the same answers.
+//! The same queries on the five databases, with the same answers.
 //!
 //! SQLite is always there. The others are run with `--ignored`, and each needs the
 //! address of a server where the test may make tables: `PORTADB_POSTGRES_URL`,
-//! `PORTADB_MYSQL_URL` and `PORTADB_MSSQL_URL`.
+//! `PORTADB_MYSQL_URL`, `PORTADB_MSSQL_URL` and `PORTADB_FIREBIRD_URL`.
 
 use fluentsql::portadb::Run;
 use fluentsql::prelude::*;
@@ -39,7 +39,7 @@ mod schema {
 use schema::{fluent_orders, fluent_people, untyped_orders};
 
 /// The tables, in the types of each database.
-fn tables(dialect: Dialect) -> [String; 2] {
+fn tables(dialect: Dialect) -> Vec<String> {
     let [text, moment, real, truth, code] = match dialect {
         Dialect::Postgres => [
             "VARCHAR(40)",
@@ -56,6 +56,13 @@ fn tables(dialect: Dialect) -> [String; 2] {
             "BIT",
             "UNIQUEIDENTIFIER",
         ],
+        Dialect::Firebird => [
+            "VARCHAR(40)",
+            "TIMESTAMP",
+            "DOUBLE PRECISION",
+            "BOOLEAN",
+            "CHAR(36)",
+        ],
         _ => ["TEXT", "TEXT", "REAL", "BOOLEAN", "TEXT"],
     };
     let state = match dialect {
@@ -63,7 +70,7 @@ fn tables(dialect: Dialect) -> [String; 2] {
         Dialect::MySql => "ENUM('new', 'sent')",
         _ => "VARCHAR(10)",
     };
-    [
+    let made = [
         format!(
             "CREATE TABLE fluent_people (id INTEGER PRIMARY KEY, name {text} NOT NULL, \
              city {text}, birth DATE, since {moment}, wakes TIME, credit DECIMAL(10, 2), \
@@ -73,23 +80,42 @@ fn tables(dialect: Dialect) -> [String; 2] {
             "CREATE TABLE fluent_orders (id INTEGER PRIMARY KEY, person_id INTEGER, \
              state {state}, total DECIMAL(10, 2))"
         ),
-    ]
+    ];
+    made.into_iter()
+        .map(|sql| as_written(dialect, sql))
+        .collect()
+}
+
+/// `sql` with its names between quotes in Firebird, which puts the others in capitals.
+fn as_written(dialect: Dialect, sql: String) -> String {
+    if dialect != Dialect::Firebird {
+        return sql;
+    }
+    sql.split_inclusive(|c: char| !(c.is_ascii_lowercase() || c == '_'))
+        .map(|word| {
+            let name = word.trim_end_matches(|c: char| !(c.is_ascii_lowercase() || c == '_'));
+            match name.is_empty() {
+                true => word.to_string(),
+                false => format!("\"{name}\"{}", &word[name.len()..]),
+            }
+        })
+        .collect()
 }
 
 /// The rows, and in SQL Server the `N` that keeps every letter.
-fn fill(dialect: Dialect) -> [String; 2] {
+fn fill(dialect: Dialect) -> Vec<String> {
     let n = if dialect == Dialect::SqlServer {
         "N"
     } else {
         ""
     };
-    let (yes, no) = if dialect == Dialect::Postgres {
+    let (yes, no) = if matches!(dialect, Dialect::Postgres | Dialect::Firebird) {
         ("TRUE", "FALSE")
     } else {
         ("1", "0")
     };
     let code = "00000000-0000-0000-0000-00000000000";
-    [
+    let rows = [
         format!(
             "INSERT INTO fluent_people VALUES \
              (1, {n}'Ana', {n}'São Paulo', '1990-01-31', '2020-05-01 08:30:00', '06:00:00', 100.50, 61.5, {yes}, '{code}1', NULL), \
@@ -100,7 +126,20 @@ fn fill(dialect: Dialect) -> [String; 2] {
         "INSERT INTO fluent_orders VALUES (1, 1, 'new', 10), (2, 1, 'sent', 20.25), \
          (3, 2, 'new', 30), (4, 9, 'sent', 40)"
             .to_string(),
-    ]
+    ];
+    if dialect != Dialect::Firebird {
+        return rows.into();
+    }
+    // One row in each statement.
+    rows.iter()
+        .flat_map(|sql| {
+            let (into, rows) = sql.split_once(" VALUES ").expect("an insert");
+            let into = as_written(dialect, into.to_string());
+            rows.split("), (")
+                .map(move |row| format!("{into} VALUES ({})", row.trim_matches(['(', ')'])))
+                .collect::<Vec<_>>()
+        })
+        .collect()
 }
 
 async fn rows(engine: &Engine, dialect: Dialect, query: &impl Query) -> Vec<portadb::Row> {
@@ -123,16 +162,15 @@ async fn prove(dialect: Dialect, url: &str) {
         .await
         .expect("a server to test on");
     let none = NamedParams::new();
-    let mut clean = vec![
-        "DROP TABLE IF EXISTS fluent_people",
-        "DROP TABLE IF EXISTS fluent_orders",
-    ];
-    if dialect == Dialect::Postgres {
-        clean.push("DROP TYPE IF EXISTS fluent_state");
-    }
-    for sql in &clean {
-        engine.execute(sql, &none).await.expect("clean");
-    }
+    let clean = async || {
+        run(&engine, dialect, &drop_table(fluent_people()).if_exists()).await;
+        run(&engine, dialect, &drop_table(fluent_orders()).if_exists()).await;
+        if dialect == Dialect::Postgres {
+            let own = "DROP TYPE IF EXISTS fluent_state";
+            engine.execute(own, &none).await.expect("clean");
+        }
+    };
+    clean().await;
     if dialect == Dialect::Postgres {
         let own = "CREATE TYPE fluent_state AS ENUM ('new', 'sent')";
         engine.execute(own, &none).await.expect("type");
@@ -148,9 +186,7 @@ async fn prove(dialect: Dialect, url: &str) {
     rows_that_are_there(&engine, dialect).await;
     changes(&engine, dialect).await;
 
-    for sql in &clean {
-        engine.execute(sql, &none).await.expect("clean");
-    }
+    clean().await;
 }
 
 async fn filters(engine: &Engine, dialect: Dialect) {
@@ -216,7 +252,7 @@ async fn filters(engine: &Engine, dialect: Dialect) {
     assert_eq!(ids(&rows(engine, dialect, &query).await), [1, 3]);
 }
 
-/// One value of the first row, as text, so that the four can be compared: a database gives
+/// One value of the first row, as text, so that the five can be compared: a database gives
 /// a number as it likes.
 async fn one(engine: &Engine, dialect: Dialect, column: impl Selection, id: i64) -> String {
     let p = fluent_people();
@@ -371,16 +407,16 @@ async fn queries_inside_others(engine: &Engine, dialect: Dialect) {
     let who = select(o.person_id.alias("id")).from(o);
     assert_eq!(numbers(people.union(who.clone())).await, [1, 2, 3, 4, 9]);
     assert_eq!(numbers(people.union_all(who.clone())).await.len(), 8);
-    assert_eq!(numbers(people.intersect(who.clone())).await, [1, 2]);
-    assert_eq!(numbers(people.except(who.clone())).await, [3, 4]);
+    if dialect != Dialect::Firebird {
+        assert_eq!(numbers(people.intersect(who.clone())).await, [1, 2]);
+        assert_eq!(numbers(people.except(who.clone())).await, [3, 4]);
+        let both = people.union(who.clone()).intersect(people.clone());
+        assert_eq!(numbers(both).await, [1, 2, 3, 4]);
+    }
     assert_eq!(numbers(who.union(people.clone()).limit(2)).await, [1, 2]);
     assert_eq!(
         numbers(people.union(who.clone()).limit(2).offset(2)).await,
         [3, 4]
-    );
-    assert_eq!(
-        numbers(people.union(who.clone()).intersect(people.clone())).await,
-        [1, 2, 3, 4]
     );
     let top = people.clone().order_by(p.id.desc()).limit(1);
     assert_eq!(numbers(top.union(who.clone())).await, [1, 2, 4, 9]);
@@ -674,4 +710,10 @@ async fn mysql() {
 #[ignore = "needs a SQL Server: set PORTADB_MSSQL_URL"]
 async fn sqlserver() {
     prove_at(Dialect::SqlServer, "PORTADB_MSSQL_URL").await;
+}
+
+#[tokio::test]
+#[ignore = "needs a Firebird server: set PORTADB_FIREBIRD_URL"]
+async fn firebird() {
+    prove_at(Dialect::Firebird, "PORTADB_FIREBIRD_URL").await;
 }

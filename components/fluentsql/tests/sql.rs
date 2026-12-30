@@ -20,11 +20,12 @@ mod schema {
 }
 use schema::{customers, order_items, orders};
 
-const EVERY: [Dialect; 4] = [
+const EVERY: [Dialect; 5] = [
     Dialect::Sqlite,
     Dialect::Postgres,
     Dialect::MySql,
     Dialect::SqlServer,
+    Dialect::Firebird,
 ];
 
 fn sql(query: &impl Query, dialect: Dialect) -> String {
@@ -96,10 +97,12 @@ fn the_parameters_can_be_named() {
         let statement = query
             .to_sql_with(dialect, Placeholders::Named)
             .expect("written");
-        assert!(
-            statement.sql.ends_with("BETWEEN :p1 AND :p2"),
-            "{statement:?}"
-        );
+        let end = if dialect == Dialect::Firebird {
+            "BETWEEN CAST(:p1 AS BIGINT) AND CAST(:p2 AS BIGINT)"
+        } else {
+            "BETWEEN :p1 AND :p2"
+        };
+        assert!(statement.sql.ends_with(end), "{statement:?}");
     }
 }
 
@@ -376,4 +379,51 @@ fn a_quote_in_a_name_stays_in_the_name() {
     assert_eq!(Dialect::Postgres.quote(r#"a"b"#), r#""a""b""#);
     assert_eq!(Dialect::MySql.quote("a`b"), "`a``b`");
     assert_eq!(Dialect::SqlServer.quote("a]b"), "[a]]b]");
+}
+
+#[test]
+fn firebird_is_told_the_type_of_each_value() {
+    let (c, o) = (customers(), orders());
+    let page = select(o.id).from(o).order_by(o.id).limit(10).offset(20);
+    let statement = page.to_sql(Dialect::Firebird).expect("written");
+    assert!(
+        statement
+            .sql
+            .ends_with(r#"ORDER BY "orders"."id" ROWS ? TO ?"#)
+    );
+    assert_eq!(statement.params, [Value::Integer(21), Value::Integer(30)]);
+
+    let end = |condition| {
+        let query = select(o.id).from(o).filter(condition);
+        let mut statement = query.to_sql(Dialect::Firebird).expect("written");
+        let (_, test) = statement.sql.split_once(" WHERE ").expect("a filter");
+        (test.to_string(), statement.params.remove(0))
+    };
+    let (sql, _) = end(o.total.ge("99.9"));
+    assert_eq!(sql, r#""orders"."total" >= CAST(? AS DECIMAL(18, 1))"#);
+    for (given, sent) in [
+        ("2026-12-31T10:00:00Z", "2026-12-31 10:00:00 UTC"),
+        (
+            "2026-12-31T10:00:00.123456-03:00",
+            "2026-12-31 10:00:00.1234 -03:00",
+        ),
+        ("2026-12-31 10:00", "2026-12-31 10:00"),
+    ] {
+        let query = select(c.id).from(c).filter(c.since.lt(given));
+        let statement = query.to_sql(Dialect::Firebird).expect("written");
+        assert_eq!(statement.params, [Value::Text(sent.to_string())]);
+        let zoned = statement.sql.contains("WITH TIME ZONE");
+        assert_eq!(zoned, sent.len() > 24 || sent.ends_with("UTC"), "{given}");
+    }
+    // The size goes by steps, so that another name is still the same statement.
+    for (name, kind) in [
+        ("Ana".to_string(), "VARCHAR(16) "),
+        ("é".repeat(17), "VARCHAR(32) "),
+        ("é".repeat(8_191), "VARCHAR(8191) "),
+        ("é".repeat(8_192), "BLOB SUB_TYPE TEXT "),
+    ] {
+        let query = select(c.id).from(c).filter(c.name.eq(name));
+        let sql = query.to_sql(Dialect::Firebird).expect("written").sql;
+        assert!(sql.contains(kind), "{sql}");
+    }
 }

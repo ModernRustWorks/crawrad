@@ -12,11 +12,12 @@ mod schema {
 }
 use schema::{orders, people};
 
-const EVERY: [Dialect; 4] = [
+const EVERY: [Dialect; 5] = [
     Dialect::Sqlite,
     Dialect::Postgres,
     Dialect::MySql,
     Dialect::SqlServer,
+    Dialect::Firebird,
 ];
 
 fn sql(query: &impl Query, dialect: Dialect) -> String {
@@ -211,7 +212,13 @@ fn queries_put_together() {
     // `INTERSECT` would go first if it were not said.
     let mixed = a.union(b.clone()).intersect(a.clone());
     let chain = a.union_all(b.clone()).except(a.union(b.clone()));
-    for dialect in EVERY {
+    for query in [&mixed, &chain] {
+        assert!(matches!(
+            refused(query, Dialect::Firebird),
+            Error::Unsupported { .. }
+        ));
+    }
+    for &dialect in &EVERY[..4] {
         assert_eq!(
             bare(sql(&mixed, dialect)),
             format!("SELECT * FROM ({ids} UNION {numbers}) AS part INTERSECT {ids}")

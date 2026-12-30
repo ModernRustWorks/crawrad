@@ -126,6 +126,28 @@ impl Dialect for SqlServerDialect {
     }
 }
 
+/// Firebird dialect with positional placeholders (`?`) and double-quoted identifiers.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FirebirdDialect;
+
+impl Dialect for FirebirdDialect {
+    fn name(&self) -> &'static str {
+        "firebird"
+    }
+
+    fn database(&self) -> Database {
+        Database::Firebird
+    }
+
+    fn quote_identifier(&self, ident: &str) -> String {
+        quoted(ident, '"', '"')
+    }
+
+    fn prepare_query(&self, sql: &str, params: &NamedParams) -> Result<PreparedQuery, Error> {
+        rewrite_named_query(sql, params, Reading::Standard, |_idx| "?".to_string())
+    }
+}
+
 /// Redis command dialect implementation.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RedisDialect;
@@ -156,6 +178,7 @@ pub fn dialect_for(database: Database) -> &'static (dyn Dialect + Send + Sync) {
         Database::Postgres => &PostgresDialect,
         Database::MySql => &MySqlDialect,
         Database::SqlServer => &SqlServerDialect,
+        Database::Firebird => &FirebirdDialect,
         Database::Redis => &RedisDialect,
     }
 }

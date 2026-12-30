@@ -22,7 +22,7 @@ Importantly, `portadb` treats the **Engine** (the client access library) and the
 | Axis | Meaning | Examples |
 |---|---|---|
 | **Engine** (the library) | The client library executing queries and networking | `sqlx` · `rusqlite` · `memory` · `redis` · custom SPI |
-| **Database** (the data store) | The target storage engine or server | SQLite · PostgreSQL · MySQL · SQL Server · Redis |
+| **Database** (the data store) | The target storage engine or server | SQLite · PostgreSQL · MySQL · SQL Server · Firebird · Redis |
 
 ---
 
@@ -78,6 +78,7 @@ Importantly, `portadb` treats the **Engine** (the client access library) and the
    - **PostgreSQL**: `$1`, `$2` numbered parameters, double quotes (`"identifier"`), supports `::type` casts
    - **MySQL**: `?` positional parameters, backticks (`` `identifier` ``)
    - **SQL Server**: `@p1`, `@p2` parameters, brackets (`[identifier]`)
+   - **Firebird**: `?` parameters, double quotes (`"identifier"`)
    - **Redis**: whitespace command formatting
 
 5. **Open Driver SPI & Dynamic Registry ([`DriverRegistry`])**:
@@ -248,6 +249,9 @@ fn access_low_level_driver(conn: &Connection) {
 | `rusqlite` | Synchronous SQLite driver via `rusqlite` | No |
 | `sqlx-sqlite` | Native asynchronous SQLite driver via `sqlx` | No |
 | `sqlx-postgres` | Native asynchronous PostgreSQL driver via `sqlx` | No |
+| `sqlx-mysql` | Native asynchronous MySQL and MariaDB driver via `sqlx` | No |
+| `mssql` | Native asynchronous SQL Server driver via `tiberius` | No |
+| `firebird` | Firebird 3 and newer via `rsfbclient`, with no `fbclient` on the machine | No |
 
 ---
 
@@ -269,6 +273,9 @@ at your option.
 | `portadb-rusqlite` | Provider: SQLite through `rusqlite`. |
 | `portadb-sqlite` | Provider: SQLite through `sqlx`. |
 | `portadb-postgres` | Provider: PostgreSQL through `sqlx`. |
+| `portadb-mysql` | Provider: MySQL and MariaDB through `sqlx`. |
+| `portadb-mssql` | Provider: SQL Server through `tiberius`. |
+| `portadb-firebird` | Provider: Firebird through `rsfbclient`. |
 | `portadb-redis` | Provider: Redis. |
 | `portadb` | The engine applications use (`Engine`, `Connection`, pool, migrations, data views). Turns providers on by cargo feature and re-exports them. |
 | `portadb-crawrad` | The CrawRAD glue: palette components (`Connection`, `DataSet`, engines). |

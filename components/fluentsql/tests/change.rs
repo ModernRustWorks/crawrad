@@ -21,11 +21,12 @@ mod schema {
 }
 use schema::{cities, orders, people};
 
-const EVERY: [Dialect; 4] = [
+const EVERY: [Dialect; 5] = [
     Dialect::Sqlite,
     Dialect::Postgres,
     Dialect::MySql,
     Dialect::SqlServer,
+    Dialect::Firebird,
 ];
 
 fn sql(query: &impl Query, dialect: Dialect) -> String {
@@ -213,7 +214,8 @@ fn a_row_that_is_there_is_changed_or_left() {
         r#"INSERT INTO "people" ("id", "name") VALUES (?, ?) ON CONFLICT ("id") DO UPDATE SET "name" = excluded."name""#,
         r#"INSERT INTO "people" ("id", "name") VALUES ($1, $2) ON CONFLICT ("id") DO UPDATE SET "name" = excluded."name""#,
         "INSERT INTO `people` (`id`, `name`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `name` = VALUES(`name`)",
-        "MERGE INTO [people] WITH (HOLDLOCK) AS there USING (VALUES (@p1, @p2)) AS new ([id], [name]) ON there.[id] = new.[id] WHEN MATCHED THEN UPDATE SET [name] = new.[name] WHEN NOT MATCHED THEN INSERT ([id], [name]) VALUES (new.[id], new.[name]);",
+        "MERGE INTO [people] WITH (HOLDLOCK) AS there USING (VALUES (@p1, @p2)) AS given ([id], [name]) ON there.[id] = given.[id] WHEN MATCHED THEN UPDATE SET [name] = given.[name] WHEN NOT MATCHED THEN INSERT ([id], [name]) VALUES (given.[id], given.[name]);",
+        r#"MERGE INTO "people" AS there USING (SELECT CAST(? AS BIGINT), CAST(? AS VARCHAR(16) CHARACTER SET UTF8) FROM RDB$DATABASE) AS given ("id", "name") ON there."id" = given."id" WHEN MATCHED THEN UPDATE SET "name" = given."name" WHEN NOT MATCHED THEN INSERT ("id", "name") VALUES (given."id", given."name")"#,
     ];
     for (dialect, expected) in EVERY.into_iter().zip(expected) {
         assert_eq!(sql(&change, dialect), expected);

@@ -166,6 +166,9 @@ fn kind(dialect: &str, declared: &str) -> &'static str {
         | "timestamptz" => "DateTime",
         "uuid" | "uniqueidentifier" => "Uuid",
         "json" | "jsonb" => "Json",
+        "blob" if dialect == "firebird" && declared.ends_with("text") => "Text",
+        "int128" => "Integer",
+        "decfloat" => "Decimal",
         "blob" | "tinyblob" | "mediumblob" | "longblob" | "bytea" | "binary" | "varbinary"
         | "image" => "Bytes",
         _ => "Other",

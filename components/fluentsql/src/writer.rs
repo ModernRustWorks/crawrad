@@ -2,7 +2,7 @@
 
 use crate::change::{Assignment, Delete, Insert, Reach, Update};
 use crate::condition::Test;
-use crate::dialect::{Dialect, Placeholders};
+use crate::dialect::{Dialect, Placeholders, text_size};
 use crate::error::Error;
 use crate::expr::{Kind, Node, Piece};
 use crate::func::Func;
@@ -103,12 +103,13 @@ impl Writer {
                         (Placeholders::Named, _) => sql.push_str(&format!(":p{n}")),
                         (_, Dialect::Postgres) => sql.push_str(&format!("${n}")),
                         (_, Dialect::SqlServer) => sql.push_str(&format!("@p{n}")),
-                        (_, Dialect::Sqlite | Dialect::MySql) => sql.push('?'),
+                        (_, Dialect::Sqlite | Dialect::MySql | Dialect::Firebird) => sql.push('?'),
                     }
                 }
             }
         }
-        if params.len() > self.dialect.most_params() {
+        let bytes: usize = params.iter().map(|value| self.dialect.bytes(value)).sum();
+        if params.len() > self.dialect.most_params() || bytes > self.dialect.most_bytes() {
             return Err(Error::TooMany(self.dialect));
         }
         Ok(Statement { sql, params })
@@ -216,6 +217,17 @@ impl Writer {
         } else {
             self.whole_of(left)?;
         }
+        if self.dialect == Dialect::Firebird {
+            match op {
+                SetOp::Union | SetOp::UnionAll => {}
+                SetOp::Intersect => {
+                    return Err(self.unsupported("`intersect`; `exists` in a `filter` says it"));
+                }
+                SetOp::Except => {
+                    return Err(self.unsupported("`except`; `!exists` in a `filter` says it"));
+                }
+            }
+        }
         self.push(match op {
             SetOp::Union => " UNION ",
             SetOp::UnionAll => " UNION ALL ",
@@ -311,7 +323,18 @@ impl Writer {
     }
 
     fn order(&mut self, order: &Order, body: &Body) -> Result<(), Error> {
-        match place(&order.node, body.items()) {
+        let mut at = place(&order.node, body.items());
+        if let (Piece::Output(name), Set::Two { .. }, Dialect::Firebird) =
+            (&order.node.0, &body.from, self.dialect)
+        {
+            // There a union is put in order only by the place of its columns.
+            at = body
+                .items()
+                .iter()
+                .position(|item| item.output() == Some(name))
+                .map(|at| at + 1);
+        }
+        match at {
             Some(place) => self.push(&place.to_string()),
             None => self.node(&order.node)?,
         }
@@ -362,7 +385,7 @@ impl Writer {
             })
             .transpose()?;
         if let Some((key, update)) = &conflict
-            && self.dialect == Dialect::SqlServer
+            && matches!(self.dialect, Dialect::SqlServer | Dialect::Firebird)
         {
             return self.merge(query, &columns, key, update);
         }
@@ -379,7 +402,7 @@ impl Writer {
         if let Some((items, body)) = &query.query {
             even(items.len(), body.items().len())?;
             self.push(" ");
-            if self.dialect == Dialect::MySql {
+            if matches!(self.dialect, Dialect::MySql | Dialect::Firebird) {
                 // It takes a `WITH` before the query, and none before the `INSERT`.
                 self.with_at = self.parts.len();
             }
@@ -393,8 +416,8 @@ impl Writer {
                 self.body(body, body.is_paged())?;
             }
         } else {
-            self.push(" VALUES ");
-            self.values(&query.rows)?;
+            self.push(" ");
+            self.values(&query.rows, false)?;
         }
         if let Some((key, update)) = &conflict {
             self.conflict(key, update)?;
@@ -407,7 +430,7 @@ impl Writer {
                         "`returning`; its `LAST_INSERT_ID()` gives the number of the new row",
                     ));
                 }
-                Dialect::Sqlite | Dialect::Postgres => {
+                Dialect::Sqlite | Dialect::Postgres | Dialect::Firebird => {
                     self.push(" RETURNING ");
                     self.open.push(vec![Scope {
                         name: query.into.name,
@@ -469,39 +492,48 @@ impl Writer {
     ) -> Result<(), Error> {
         self.push("MERGE INTO ");
         self.whole(query.into);
-        // Held, so that no other gives it the same row between the look and the insert.
-        self.push(" WITH (HOLDLOCK) AS there USING (");
+        if self.dialect == Dialect::SqlServer {
+            // Held, so that no other gives it the same row between the look and the insert.
+            self.push(" WITH (HOLDLOCK)");
+        }
+        self.push(" AS there USING (");
         if let Some((items, body)) = &query.query {
             even(items.len(), body.items().len())?;
+            if self.dialect == Dialect::Firebird {
+                self.with_at = self.parts.len();
+            }
+            self.parts.push(Part::Text(String::new()));
             self.body(body, body.is_paged())?;
         } else {
-            self.push("VALUES ");
-            self.values(&query.rows)?;
+            self.values(&query.rows, true)?;
         }
-        self.push(") AS new (");
+        self.push(") AS given (");
         self.plain_names(columns, "")?;
         self.push(") ON ");
         for (i, column) in key.iter().enumerate() {
             self.push(if i > 0 { " AND there." } else { "there." });
             self.name(column);
-            self.push(" = new.");
+            self.push(" = given.");
             self.name(column);
         }
         if !update.is_empty() {
             self.push(" WHEN MATCHED THEN UPDATE SET ");
-            self.taken(update, "new")?;
+            self.taken(update, "given")?;
         }
         self.push(" WHEN NOT MATCHED THEN INSERT (");
         self.plain_names(columns, "")?;
         self.push(") VALUES (");
-        self.plain_names(columns, "new.")?;
+        self.plain_names(columns, "given.")?;
         self.push(")");
+        let server = self.dialect == Dialect::SqlServer;
         if !query.returning.is_empty() {
-            self.push(" OUTPUT ");
+            self.push(if server { " OUTPUT " } else { " RETURNING " });
             self.list(&query.returning, |w, item| w.inserted(item, query.into))?;
         }
-        // The only statement that has to end so.
-        self.push(";");
+        if server {
+            // The only statement that has to end so.
+            self.push(";");
+        }
         Ok(())
     }
 
@@ -513,9 +545,16 @@ impl Writer {
         })
     }
 
-    fn values(&mut self, rows: &[Vec<Assignment>]) -> Result<(), Error> {
+    /// The new rows, right after an `INSERT INTO`, or `within` another statement.
+    fn values(&mut self, rows: &[Vec<Assignment>], within: bool) -> Result<(), Error> {
         let first = &rows[0];
-        self.list(rows.iter().enumerate(), |w, (i, row)| {
+        // Firebird has only one row in a `VALUES`, and that only right after an `INSERT`.
+        let asked = self.dialect == Dialect::Firebird && (rows.len() > 1 || within);
+        if !asked {
+            self.push("VALUES ");
+        }
+        for (i, row) in rows.iter().enumerate() {
+            let w = &mut *self;
             let even = row.len() == first.len()
                 && row
                     .iter()
@@ -524,15 +563,21 @@ impl Writer {
             if !even {
                 return Err(Error::UnevenRows { row: i + 1 });
             }
-            w.push("(");
+            w.push(match (asked, i) {
+                (false, 0) => "(",
+                (false, _) => ", (",
+                (true, 0) => "SELECT ",
+                (true, _) => " UNION ALL SELECT ",
+            });
             // A new row has no column to read yet: no table is open.
             w.list(row, |w, value| w.node(&value.value))?;
-            w.push(")");
-            Ok(())
-        })
+            w.push(if asked { " FROM RDB$DATABASE" } else { ")" });
+        }
+        Ok(())
     }
 
-    /// A column of a new row in SQL Server, where the row answers by `inserted`.
+    /// A column of a new row where it has a name of its own: `inserted` in SQL Server, and
+    /// that of the table in a `MERGE` of Firebird.
     fn inserted(&mut self, item: &Item, into: Source) -> Result<(), Error> {
         let Piece::Column { table, name, .. } = &item.node.0 else {
             return Err(self.unsupported("`returning` of anything but a column"));
@@ -540,7 +585,11 @@ impl Writer {
         if *table != into.name {
             return Err(outside(table, name));
         }
-        self.push("inserted.");
+        self.push(if self.dialect == Dialect::Firebird {
+            "there."
+        } else {
+            "inserted."
+        });
         self.name(name);
         if let Some(name) = &item.name {
             self.push(" AS ");
@@ -565,7 +614,8 @@ impl Writer {
             self.push(" FROM ");
             self.source(query.table);
         }
-        self.reach(&query.reach)
+        self.reach(&query.reach)?;
+        self.without_with()
     }
 
     pub(crate) fn delete(&mut self, query: &Delete) -> Result<(), Error> {
@@ -579,7 +629,16 @@ impl Writer {
             self.push(" FROM ");
             self.source(query.from);
         }
-        self.reach(&query.reach)
+        self.reach(&query.reach)?;
+        self.without_with()
+    }
+
+    /// An `UPDATE` and a `DELETE` of Firebird have no `WITH` before them.
+    fn without_with(&self) -> Result<(), Error> {
+        if self.dialect == Dialect::Firebird && !self.with.is_empty() {
+            return Err(self.unsupported("`with` in an update or a delete"));
+        }
+        Ok(())
     }
 
     /// The table a change is made to. SQL Server says only its name here, and then where
@@ -707,6 +766,24 @@ impl Writer {
             }
             return Ok(());
         }
+        if self.dialect == Dialect::Firebird {
+            // The numbers of the first row and of the last, from 1.
+            match (body.limit, body.offset) {
+                (None, None) => {}
+                (Some(limit), None) => {
+                    self.push(" ROWS ");
+                    self.placeholder(rows(limit));
+                }
+                (limit, Some(offset)) => {
+                    self.push(" ROWS ");
+                    self.placeholder(rows(offset.saturating_add(1)));
+                    self.push(" TO ");
+                    let last = limit.map_or(u64::MAX, |limit| offset.saturating_add(limit));
+                    self.placeholder(rows(last));
+                }
+            }
+            return Ok(());
+        }
         match (body.limit, body.offset, self.dialect) {
             (Some(limit), ..) => {
                 self.push(" LIMIT ");
@@ -812,7 +889,7 @@ impl Writer {
     }
 
     fn call(&mut self, func: Func, args: &[Node]) -> Result<(), Error> {
-        use Dialect::{MySql, Postgres, SqlServer, Sqlite};
+        use Dialect::{Firebird, MySql, Postgres, SqlServer, Sqlite};
         let whole = |kind| matches!(kind, Kind::Integer | Kind::Flag);
         let (before, after) = match (func, self.dialect) {
             (Func::CountRows, _) => ("COUNT(*", ")"),
@@ -823,11 +900,13 @@ impl Writer {
             (Func::Sum(kind), Postgres) if whole(kind) => ("CAST(SUM(", ") AS bigint)"),
             (Func::Sum(kind), MySql) if whole(kind) => ("CAST(SUM(", ") AS SIGNED)"),
             (Func::Sum(kind), SqlServer) if whole(kind) => ("SUM(CAST(", " AS bigint))"),
+            (Func::Sum(kind), Firebird) if whole(kind) => ("CAST(SUM(", ") AS BIGINT)"),
             (Func::Sum(_), _) => ("SUM(", ")"),
             // SQL Server gives the average of whole numbers without its decimals.
             (Func::Avg(kind), Postgres) if whole(kind) => ("CAST(AVG(", ") AS double precision)"),
             (Func::Avg(kind), MySql) if whole(kind) => ("CAST(AVG(", ") AS DOUBLE)"),
             (Func::Avg(kind), SqlServer) if whole(kind) => ("AVG(CAST(", " AS float))"),
+            (Func::Avg(kind), Firebird) if whole(kind) => ("AVG(CAST(", " AS DOUBLE PRECISION))"),
             (Func::Avg(_), _) => ("AVG(", ")"),
             (Func::Min, _) => ("MIN(", ")"),
             (Func::Max, _) => ("MAX(", ")"),
@@ -837,7 +916,7 @@ impl Writer {
             (Func::Trim, _) => ("TRIM(", ")"),
             // Characters: MySQL's `LENGTH` counts bytes, and SQL Server's leaves out the
             // spaces at the end.
-            (Func::Length, MySql) => ("CHAR_LENGTH(", ")"),
+            (Func::Length, MySql | Firebird) => ("CHAR_LENGTH(", ")"),
             (Func::Length, SqlServer) => ("(LEN(", " + N'.') - 1)"),
             (Func::Length, _) => ("LENGTH(", ")"),
             (Func::Concat, MySql) => ("CONCAT(", ")"),
@@ -856,6 +935,10 @@ impl Writer {
                 }
                 self.push(")");
                 return Ok(());
+            }
+            (Func::Substring { start, length }, Firebird) => {
+                let after = format!(" FROM {start} FOR {length})");
+                return self.around("SUBSTRING(", args, &after);
             }
             (Func::Substring { start, length }, dialect) => {
                 let name = if matches!(dialect, Sqlite) {
@@ -892,6 +975,7 @@ impl Writer {
                     Sqlite => (format!("CAST(strftime('%{letter}', "), ") AS INTEGER)"),
                     Postgres => (format!("CAST(EXTRACT({name} FROM "), ") AS integer)"),
                     MySql | SqlServer => (format!("{name}("), ")"),
+                    Firebird => (format!("EXTRACT({name} FROM "), ")"),
                 };
                 return self.around(&before, args, after);
             }
@@ -901,7 +985,7 @@ impl Writer {
             (Func::Today, SqlServer) => ("CAST(SYSDATETIME() AS date)", ""),
             (Func::Today, _) => ("CURRENT_DATE", ""),
             (Func::Now, Sqlite) => ("DATETIME('now', 'localtime')", ""),
-            (Func::Now, Postgres) => ("LOCALTIMESTAMP", ""),
+            (Func::Now, Postgres | Firebird) => ("LOCALTIMESTAMP", ""),
             (Func::Now, MySql) => ("NOW()", ""),
             (Func::Now, SqlServer) => ("SYSDATETIME()", ""),
         };
@@ -912,6 +996,10 @@ impl Writer {
     /// out: PostgreSQL compares no date with a text, and SQL Server reads one by the
     /// language of the connection.
     fn param(&mut self, value: &Value, kind: Kind, own: Option<&str>) {
+        if self.dialect == Dialect::Firebird {
+            self.told(value, kind);
+            return;
+        }
         let cast = match value {
             Value::Text(text) => self.cast(text, kind, own),
             _ => None,
@@ -928,6 +1016,49 @@ impl Writer {
         }
         self.push(" AS ");
         self.push(&cast);
+        self.push(")");
+    }
+
+    /// A value and its type, for Firebird: it gives a parameter the type of what is beside
+    /// it, so a text longer than the column is an error and not another text, and a number
+    /// loses its decimals; and with nothing beside it, it gives none.
+    fn told(&mut self, value: &Value, kind: Kind) {
+        let mut value = value.clone();
+        let name = match &mut value {
+            Value::Integer(_) => "BIGINT".to_string(),
+            Value::Real(_) => "DOUBLE PRECISION".to_string(),
+            Value::Bool(_) => "BOOLEAN".to_string(),
+            Value::Bytes(_) => "BLOB SUB_TYPE BINARY".to_string(),
+            Value::Text(text) => match kind {
+                Kind::Date => "DATE".to_string(),
+                Kind::Time => {
+                    *text = short_moment(text);
+                    "TIME".to_string()
+                }
+                Kind::DateTime => {
+                    *text = short_moment(text);
+                    if zoned(text) {
+                        "TIMESTAMP WITH TIME ZONE".to_string()
+                    } else {
+                        "TIMESTAMP".to_string()
+                    }
+                }
+                Kind::Decimal => {
+                    // More than 18 digits is another type, which Firebird 3 does not have.
+                    let digits = text.bytes().filter(u8::is_ascii_digit).count();
+                    let most = if digits > 18 { 38 } else { 18 };
+                    format!("DECIMAL({most}, {})", scale(text, most))
+                }
+                _ => match text_size(text) {
+                    Some(size) => format!("VARCHAR({size}) CHARACTER SET UTF8"),
+                    None => "BLOB SUB_TYPE TEXT CHARACTER SET UTF8".to_string(),
+                },
+            },
+        };
+        self.push("CAST(");
+        self.placeholder(value);
+        self.push(" AS ");
+        self.push(&name);
         self.push(")");
     }
 
@@ -1042,13 +1173,21 @@ impl Writer {
             } => {
                 self.operand(node)?;
                 self.push(" LIKE ");
-                match around {
-                    None => self.placeholder(Value::Text(pattern.clone())),
+                let whole = match around {
+                    None => pattern.clone(),
                     Some((before, after)) => {
-                        let plain = escaped(pattern);
-                        self.placeholder(Value::Text(format!("{before}{plain}{after}")));
-                        self.push(" ESCAPE '!'");
+                        let plain = escaped(pattern, self.dialect);
+                        format!("{before}{plain}{after}")
                     }
+                };
+                let whole = Value::Text(whole);
+                if self.dialect == Dialect::Firebird {
+                    self.told(&whole, Kind::Text);
+                } else {
+                    self.placeholder(whole);
+                }
+                if around.is_some() {
+                    self.push(" ESCAPE '!'");
                 }
             }
             Test::Is(node) => {
@@ -1166,16 +1305,39 @@ fn checked(table: Source, values: &[Assignment]) -> Result<(), Error> {
 }
 
 /// `text` with the letters a pattern gives a meaning to made plain, by a `!` before them.
-/// Only SQL Server gives one to `[`; the others read `![` as the `[` it is.
-fn escaped(text: &str) -> String {
+/// Only SQL Server gives one to `[`; the others read `![` as the `[` it is, but Firebird,
+/// which refuses it.
+fn escaped(text: &str, dialect: Dialect) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
-        if matches!(c, '%' | '_' | '[' | '!') {
+        if matches!(c, '%' | '_' | '!') || c == '[' && dialect != Dialect::Firebird {
             out.push('!');
         }
         out.push(c);
     }
     out
+}
+
+/// A time as Firebird reads one: a space before the hour and before the distance from UTC,
+/// and at most four digits of a second.
+fn short_moment(text: &str) -> String {
+    let text = text.trim();
+    let Some(hour) = text.find(':') else {
+        return text.to_string();
+    };
+    let (day, time) = text.split_at(hour.saturating_sub(2));
+    let end = time.find(|c: char| !matches!(c, '0'..='9' | ':' | '.'));
+    let (clock, zone) = time.split_at(end.unwrap_or(time.len()));
+    let clock = match clock.split_once('.') {
+        Some((clock, part)) => format!("{clock}.{}", &part[..part.len().min(4)]),
+        None => clock.to_string(),
+    };
+    let day = day.trim_end_matches(['T', 't', ' ']);
+    let zone = match zone.trim() {
+        "Z" | "z" => "UTC",
+        zone => zone,
+    };
+    [day, &clock, zone].join(" ").trim().to_string()
 }
 
 /// How many decimals `text` has, up to `most`.
