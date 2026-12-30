@@ -19,6 +19,8 @@ showed was fixed here. Five are open source in
   project is published as a plain folder.
 - **Desktop**: **Publish** gathers the program and everything it needs in a folder that
   runs on another computer, and on Windows makes an installer too. One project can build for the desktop and for the web.
+- **Run** on the web: the page no longer stays blank when the browser sends its request in
+  pieces, or with many cookies of this address.
 - The palette, the Object Inspector and the sizes follow the platform chosen.
 
 ### Designing
@@ -79,6 +81,8 @@ showed was fixed here. Five are open source in
 ### Known limits
 
 - The Windows installer is not signed yet, so Windows asks for a confirmation.
+- iOS is in the list of targets, and no program was proved on it yet. It needs a Mac with
+  Xcode; there is no Run nor Publish for it.
 - Android was proved on emulators of a phone and of a tablet.
 
 ## 0.1.4 — the icons, and the check that was missing
