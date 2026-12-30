@@ -8,12 +8,12 @@ use crawrad_os::tasks::{TaskEvent, TaskManager};
 use crate::background_card::{BackgroundCard, Card, write_card};
 use crate::build_progress::BuildProgress;
 use crate::platforms::{PlatformFamily, families_of_member};
-use crate::web_run::{Step, WEB_TARGET, is_web_member, publish_watched};
+use crate::web_run::{Step, WEB_TARGET, publish_watched};
 
 /// What the status bar says when there is nothing open.
 const NO_PROJECT: &str = "no Cargo project open — nothing to publish";
 const NOT_A_PAGE: &str =
-    "this project does not build for the browser — choose the Web platform first";
+    "this project does not build for the browser — add Web to its platforms first";
 
 const NOT_A_PHONE: &str =
     "this project does not build for phones — add Mobile to its platforms first";
@@ -55,7 +55,7 @@ impl Publishing {
         let (Some(root), Some(member)) = (root, member) else {
             return NO_PROJECT.into();
         };
-        if !is_web_member(member) {
+        if !families_of_member(member).contains(&PlatformFamily::Web) {
             return NOT_A_PAGE.into();
         }
         let package = crate::generator::package_name_in(member);

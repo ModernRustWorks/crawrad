@@ -11,7 +11,7 @@ A decoupled, driver-agnostic database connection engine abstraction for Rust.
 
 ## Overview
 
-When building applications that communicate with databases in Rust, developers are typically forced to pick an access crate early on: `sqlx`, `rusqlite`, `diesel`, `tokio-postgres`, or NoSQL drivers.
+When building applications that communicate with databases in Rust, developers are typically forced to pick an access crate early on: `sqlx`, `rusqlite`, `diesel` or `tokio-postgres`.
 
 That single decision usually infiltrates the entire application: driver-specific structs populate domain signatures, the driver's execution model dictates whether business services are sync or async, and database vendor vocabulary leaks into business rules. Changing database drivers later requires rewriting repository and service layers.
 
@@ -21,8 +21,8 @@ Importantly, `portadb` treats the **Engine** (the client access library) and the
 
 | Axis | Meaning | Examples |
 |---|---|---|
-| **Engine** (the library) | The client library executing queries and networking | `sqlx` · `rusqlite` · `memory` · `redis` · custom SPI |
-| **Database** (the data store) | The target storage engine or server | SQLite · PostgreSQL · MySQL · SQL Server · Redis |
+| **Engine** (the library) | The client library executing queries and networking | `sqlx` · `rusqlite` · `memory` · custom SPI |
+| **Database** (the data store) | The target storage engine or server | SQLite · PostgreSQL · MySQL · SQL Server |
 
 ---
 
@@ -48,7 +48,6 @@ Importantly, `portadb` treats the **Engine** (the client access library) and the
 |  - PostgresDialect  ($1, $2)   |   |   Driver <--> DriverConnection    |
 |  - MySqlDialect     (?)        |   +-----------------------------------+
 |  - SqlServerDialect (@p1, @p2) |                     |
-|  - RedisDialect                |                     |
 +--------------------------------+                     v
                                +-----------------------------------------+
                                |  Built-in & Third-Party Drivers         |
@@ -56,7 +55,6 @@ Importantly, `portadb` treats the **Engine** (the client access library) and the
                                |  - SqlxDriver       (SQLite async)      |
                                |  - SqlxPostgres     (PostgreSQL async)  |
                                |  - MemoryDriver     (In-Memory store)   |
-                               |  - RedisDriver      (Key-Value store)   |
                                |  - Custom Drivers   (Extensible SPI)    |
                                +-----------------------------------------+
 ```
@@ -78,7 +76,6 @@ Importantly, `portadb` treats the **Engine** (the client access library) and the
    - **PostgreSQL**: `$1`, `$2` numbered parameters, double quotes (`"identifier"`), supports `::type` casts
    - **MySQL**: `?` positional parameters, backticks (`` `identifier` ``)
    - **SQL Server**: `@p1`, `@p2` parameters, brackets (`[identifier]`)
-   - **Redis**: whitespace command formatting
 
 5. **Open Driver SPI & Dynamic Registry ([`DriverRegistry`])**:
    Implements the Open-Closed Principle (OCP). Adding a third-party driver requires implementing [`Driver`] and registering it via [`register_driver`]. **Zero modifications to core `portadb` files.**
@@ -88,9 +85,6 @@ Importantly, `portadb` treats the **Engine** (the client access library) and the
    - **Pull-friendly**: Generational monotonic version counter (`view.version()`) for immediate-mode render loops.
    - **Push-friendly**: Reactive event subscription (`view.subscribe(...)`) for event-driven UIs.
    - **Zero Shared Mutable Buffers**: Rows are immutable value snapshots.
-
-7. **Graceful Feature Abstraction for Specialized Stores (Redis)**:
-   When non-relational engines (such as Redis) are targeted, native commands (`SET`, `GET`, `DEL`, `EXISTS`, `KEYS`, `PING`, transactions via `MULTI`/`EXEC`/`DISCARD`) are executed seamlessly, while unsupported relational operations (e.g. `JOIN`) are cleanly abstracted and report [`Error::UnsupportedFeature`].
 
 ---
 
@@ -162,37 +156,6 @@ async fn main() -> Result<(), portadb::Error> {
     let opts = ConnectOptions::new("memory://testdb");
     let engine = Engine::connect(&opts).await?;
 
-    // Option E: Redis Key-Value Store
-    let opts = ConnectOptions::new("redis://127.0.0.1:6379");
-    let engine = Engine::connect(&opts).await?;
-
-    Ok(())
-}
-```
-
-### Connecting to Redis
-
-```rust
-use portadb::{ConnectOptions, Engine, params};
-
-#[tokio::main]
-async fn main() -> Result<(), portadb::Error> {
-    let opts = ConnectOptions::new("redis://127.0.0.1:6379");
-    let engine = Engine::connect(&opts).await?;
-    let mut conn = engine.acquire().await?;
-
-    // SET key value
-    conn.execute("SET :key :val", &params![("key", "session:user_1"), ("val", "token_abc")]).await?;
-
-    // GET key
-    let rows = conn.query("GET :key", &params![("key", "session:user_1")]).await?;
-    assert_eq!(rows[0].get::<String>("value")?, "token_abc");
-
-    // Transactions map to Redis MULTI / EXEC / DISCARD
-    let mut tx = conn.begin().await?;
-    tx.execute("SET :key :val", &params![("key", "temp"), ("val", "discard_me")]).await?;
-    tx.rollback().await?; // DISCARD
-
     Ok(())
 }
 ```
@@ -212,8 +175,7 @@ let sql: &'static str = portadb_derive::query!("SELECT id, name FROM contacts WH
 ```
 
 ```text
-error: the SQL does not match the schema snapshot:
-       - no column `phone` in table `contacts`
+error: the SQL does not match the schema snapshot: no column `phone` in table `contacts`
 ```
 
 The macro returns the string unchanged, and cargo checks it again whenever the
@@ -269,6 +231,5 @@ at your option.
 | `portadb-rusqlite` | Provider: SQLite through `rusqlite`. |
 | `portadb-sqlite` | Provider: SQLite through `sqlx`. |
 | `portadb-postgres` | Provider: PostgreSQL through `sqlx`. |
-| `portadb-redis` | Provider: Redis. |
 | `portadb` | The engine applications use (`Engine`, `Connection`, pool, migrations, data views). Turns providers on by cargo feature and re-exports them. |
 | `portadb-crawrad` | The CrawRAD glue: palette components (`Connection`, `DataSet`, engines). |

@@ -311,6 +311,5 @@ being read and discarded one line later.
 | `portadb-rusqlite` | Provider: SQLite through `rusqlite`. |
 | `portadb-sqlite` | Provider: SQLite through `sqlx`. |
 | `portadb-postgres` | Provider: PostgreSQL through `sqlx`. |
-| `portadb-redis` | Provider: Redis. |
 | `portadb` | The engine applications use (`Engine`, `Connection`, pool, migrations, data views). Turns providers on by cargo feature and re-exports them. |
 | `portadb-crawrad` | The CrawRAD glue: palette components (`Connection`, `DataSet`, engines). |

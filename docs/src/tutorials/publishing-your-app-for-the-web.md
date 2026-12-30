@@ -136,8 +136,8 @@ disk: browsers refuse to load WebAssembly from a `file://` page.
 
 A web page cannot open a SQLite file on the user's disk, nor a network socket to
 a database server. In a web project the Toolbox keeps those components listed
-but greyed: both **SQLite** providers, the **PostgreSQL** and **Redis**
-providers, and the **OpenDialog** and **SaveDialog**. Rest the pointer on one
+but greyed: both **SQLite** providers, the **PostgreSQL**, **MySQL** and
+**SQL Server** providers, and the **OpenDialog** and **SaveDialog**. Rest the pointer on one
 to read why. They cannot be placed on the form. Keep the database forms of the
 previous tutorials for desktop projects.
 

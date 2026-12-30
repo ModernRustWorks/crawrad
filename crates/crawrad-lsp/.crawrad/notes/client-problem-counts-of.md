@@ -12,5 +12,5 @@ signature: "fn problem_counts_of (kept : & HashMap < String , Vec < serde_json :
 
 Counts errors and warnings per file from kept diagnostics.
 
-The counts of [`LspClient::problem_counts`] from what was kept: an LSP
+The counts of [`LspClient::problem_totals`], file by file, from what was kept: an LSP
 severity of 1 is an error, 2 a warning.

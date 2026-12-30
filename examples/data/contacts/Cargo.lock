@@ -1124,7 +1124,6 @@ name = "portadb"
 version = "0.1.0"
 dependencies = [
  "portadb-core",
- "portadb-redis",
  "portadb-rusqlite",
  "thiserror",
  "tokio",
@@ -1143,13 +1142,6 @@ version = "0.1.0"
 dependencies = [
  "crawrad-component",
  "crawrad-component-derive",
- "portadb-core",
-]
-
-[[package]]
-name = "portadb-redis"
-version = "0.1.0"
-dependencies = [
  "portadb-core",
 ]
 

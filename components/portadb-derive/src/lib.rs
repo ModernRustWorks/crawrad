@@ -229,11 +229,11 @@ fn expand_query(sql: &LitStr, snapshot: Result<String, String>) -> proc_macro2::
         Err(message) => return syn::Error::new(sql.span(), message).to_compile_error(),
     };
     if let Err(problems) = schema.check_sql(&sql.value()) {
-        let mut message = String::from("the SQL does not match the schema snapshot:");
-        for problem in problems {
-            message.push_str("\n- ");
-            message.push_str(&problem);
-        }
+        // In one line: a list of errors shows no more than the first of each.
+        let message = format!(
+            "the SQL does not match the schema snapshot: {}",
+            problems.join("; ")
+        );
         return syn::Error::new(sql.span(), message).to_compile_error();
     }
     quote! {
