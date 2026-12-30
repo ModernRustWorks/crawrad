@@ -249,8 +249,9 @@ impl IdeApp {
             Some(FileEffect::OpenInTab(rel)) => self.abrir_aba_relativa(cx, &rel),
             Some(FileEffect::BuildAll) => self.execute_build_all(cx, BuildMode::Build),
             Some(FileEffect::CleanAll) => self.execute_build_all(cx, BuildMode::Clean),
-            Some(FileEffect::PublishWeb) => self.publish_web(cx),
-            Some(FileEffect::PublishDesktop) => self.publish_desktop(cx),
+            Some(FileEffect::PublishWeb) => self.publish_program(cx, Publishing::start_page),
+            Some(FileEffect::PublishDesktop) => self.publish_program(cx, Publishing::start_program),
+            Some(FileEffect::PublishAndroid) => self.publish_program(cx, Publishing::start_phone),
             Some(FileEffect::ProjectOptions(icon)) => self.open_project_options(cx, icon),
             None => {}
         }

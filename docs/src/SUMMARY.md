@@ -25,6 +25,7 @@
   - [Translate your app](how-to/translate.md)
   - [Build your project](how-to/build.md)
   - [Run and debug your app](how-to/run-and-debug.md)
+  - [Run and publish on Android](how-to/android.md)
   - [Add notes and documentation to your code](how-to/notes.md)
   - [Work in the code editor](how-to/code-editor.md)
   - [Make a game](how-to/games.md)

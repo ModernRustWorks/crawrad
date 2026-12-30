@@ -211,6 +211,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Build All | — | — | Build all workspace members with cargo build --workspace | `project.build_all` |
 | Publish for Other Computers | — | — | Write the program into <project>/dist with all it needs to run elsewhere, and its setup | `project.publish_desktop` |
 | Publish as a Static Folder | — | — | Write the browser build into <project>/publish, ready for any static host | `project.publish_web` |
+| Publish for Android | — | — | Write the package that phones and tablets install into <project>/dist-android | `project.publish_android` |
 | Clean All | — | — | Remove what every workspace member built, with cargo clean | `project.clean_all` |
 | Options... | — | — | Configure project title and icon | `project.options` |
 | Save as Template… | — | — | Save the open project as a reusable template in your custom templates store | `project.save_as_template` |

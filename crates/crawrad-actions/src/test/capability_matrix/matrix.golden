@@ -90,6 +90,7 @@ project.build_manager                    .    x       x       x    x        x
 project.build_all                        .    .       .       .    .        .    
 project.publish_desktop                  .    x       x       x    x        x    
 project.publish_web                      .    x       x       x    x        x    
+project.publish_android                  .    x       x       x    x        x    
 project.clean_all                        .    .       .       .    .        .    
 project.options                          .    x       x       x    x        x    
 project.save_as_template                 .    x       x       x    x        x    

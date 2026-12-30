@@ -1304,6 +1304,8 @@ pub enum FileEffect {
     /// Publish the active desktop project as a folder that runs on another computer, and
     /// its setup program.
     PublishDesktop,
+    /// Publish the active project as the package a phone or a tablet installs.
+    PublishAndroid,
 }
 
 #[note("componenteffect")]
@@ -3903,6 +3905,16 @@ fn base_catalogue() -> Vec<Action> {
         "Write the browser build into <project>/publish, ready for any static host",
         |_| Effect {
             file: Some(FileEffect::PublishWeb),
+            ..Default::default()
+        },
+    ));
+
+    v.push(project_item(
+        "project.publish_android",
+        "Publish for Android",
+        "Write the package that phones and tablets install into <project>/dist-android",
+        |_| Effect {
+            file: Some(FileEffect::PublishAndroid),
             ..Default::default()
         },
     ));

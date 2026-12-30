@@ -9,7 +9,8 @@ use std::sync::{Arc, Mutex};
 use std::thread::{JoinHandle, spawn};
 use std::time::{Duration, Instant};
 
-use crate::background_card::{BackgroundCard, STOPPED, write_card};
+use crate::background_card::{BackgroundCard, write_card};
+use crate::publishing::told_on;
 use crate::rust_target::TargetGate;
 
 /// The Makepad 1.0 commit pinned for `cargo-makepad` packaging.
@@ -976,7 +977,6 @@ impl AndroidRun {
         let device = device.clone();
         let (missing, install) = (self.target.missing, self.target.install);
         let app_id = app_id_for(&package);
-        let sdk = android_sdk_dir();
         let model_label = if device.model.is_empty() {
             device.serial.clone()
         } else {
@@ -1018,54 +1018,23 @@ impl AndroidRun {
                 }
             }
 
-            say("Preparing", "resources");
-            reporter.progress("preparing Android resources…");
-            if let Err(why) = write_resource_markers(&root, triple, "debug") {
-                write_card(&card, |c| c.append_log_line(why.clone()));
-                reporter.done(Err(why));
-                return;
-            }
-
-            say("Packaging", "the APK");
             reporter.progress(format!("packaging {package} APK…"));
-            let label = package.clone();
-            let args = packager_args(abi, &sdk, &app_id, &label, &package, false);
-            // The packager exits 0 even when rustc fails, so success is the APK
-            // existing -- and yesterday's APK must not pass for today's.
-            let apk = apk_path(&root, &label);
-            let _ = std::fs::remove_file(&apk);
-            let mut cmd = crawrad_os::process::no_console("cargo");
-            cmd.args(&args)
-                .env("CARGO_TERM_COLOR", "never")
-                // the packager only looks for the library in the project's own `target`
-                .env_remove("CARGO_TARGET_DIR")
-                .env_remove("CARGO_BUILD_TARGET_DIR")
-                .current_dir(&root);
-            let outcome = match crawrad_os::process::stream(
-                &mut cmd,
-                |pipe, line| write_card(&card, |c| c.feed(pipe, line)),
-                || card.stopped(),
-            ) {
-                Ok(out) => out,
+            let made = crate::android_package::make(
+                &root,
+                &package,
+                abi,
+                false,
+                &mut told_on(&card),
+                &|| card.stopped(),
+            );
+            let apk = match made {
+                Ok(made) => made.apk,
                 Err(why) => {
                     write_card(&card, |c| c.append_log_line(why.clone()));
                     reporter.done(Err(why));
                     return;
                 }
             };
-            if card.stopped() {
-                reporter.done(Err(STOPPED.into()));
-                return;
-            }
-            if !outcome.success || !apk.is_file() {
-                let raw = outcome
-                    .report()
-                    .unwrap_or_else(|| "android packaging failed".to_string());
-                let why = explain_failure(&raw);
-                write_card(&card, |c| c.append_log_line(why.clone()));
-                reporter.done(Err(why));
-                return;
-            }
 
             let apk_str = apk.to_string_lossy().into_owned();
             say("Installing", &format!("on {model_label}"));
