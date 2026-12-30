@@ -37,6 +37,13 @@ showed was fixed here. Five are open source in
 - A dataset keeps its typed fields in the form, with labels, formats, masks and events.
 - PostgreSQL, MySQL / MariaDB, SQL Server and SQLite, with SQL checked at compile time
   against a snapshot of the schema.
+- A text with accents written inside a statement reaches the database as it was typed,
+  and a colon inside a quoted name is not taken for a parameter.
+- Every type of column is read, in a row and in a typed row alike: in PostgreSQL,
+  `numeric` with all its digits, dates and times, `uuid`, `json`, `interval` and
+  enumerations; in MySQL, `json`, and a `decimal` of any size.
+  An exact decimal can be asked for as `f64`.
+- A query can run in a task of its own, which a web server needs.
 
 ### Games
 

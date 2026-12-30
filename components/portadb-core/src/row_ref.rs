@@ -3,12 +3,13 @@
 //! Provides the fast-path row decoding abstraction where engine cells are decoded directly
 //! into target types without intermediate `Row` or `Value` allocations.
 
+use std::cell::OnceCell;
 use std::ops::ControlFlow;
 use std::sync::Arc;
 
 use crate::error::Error;
 use crate::row::Row;
-use crate::value::Value;
+use crate::value::{Value, number_in};
 
 /// A borrowed engine-agnostic SQL scalar value.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -64,6 +65,37 @@ impl<'a> ValueRef<'a> {
 impl<'a> From<ValueRef<'a>> for Value {
     fn from(val: ValueRef<'a>) -> Self {
         val.to_value()
+    }
+}
+
+/// The values of one borrowed row that the engine does not lend and had to be made: a
+/// decimal or a date as text. A driver keeps one beside each row; it costs nothing until
+/// the first is asked for.
+#[derive(Debug, Default)]
+pub struct Converted(OnceCell<Vec<OnceCell<Value>>>);
+
+impl Converted {
+    /// The value of the column `index` of `columns`, made by `make` the first time.
+    ///
+    /// # Errors
+    ///
+    /// Whatever `make` returns, and [`Error::QueryError`] if `index` is out of range.
+    pub fn value(
+        &self,
+        index: usize,
+        columns: usize,
+        make: impl FnOnce() -> Result<Value, Error>,
+    ) -> Result<ValueRef<'_>, Error> {
+        let cell = self
+            .0
+            .get_or_init(|| vec![OnceCell::new(); columns])
+            .get(index)
+            .ok_or_else(|| Error::QueryError(format!("column index {index} out of range")))?;
+        if let Some(made) = cell.get() {
+            return Ok(made.as_value_ref());
+        }
+        let made = make()?;
+        Ok(cell.get_or_init(|| made).as_value_ref())
     }
 }
 
@@ -168,6 +200,11 @@ impl FromValueRef for i32 {
 
 impl FromValueRef for f64 {
     fn from_value_ref(column_name: &str, value: ValueRef<'_>) -> Result<Self, Error> {
+        if let ValueRef::Text(text) = value
+            && let Some(number) = number_in(text)
+        {
+            return Ok(number);
+        }
         match value {
             ValueRef::Real(v) => Ok(v),
             ValueRef::Integer(v) => Ok(v as f64),

@@ -17,6 +17,17 @@ fn map_mysql_type_maps_standard_mysql_types() {
     assert_eq!(map_mysql_type("bit"), DataType::Boolean);
     assert_eq!(map_mysql_type("datetime"), DataType::Text);
     assert_eq!(map_mysql_type("date"), DataType::Text);
+    assert_eq!(map_mysql_type("int(10) unsigned"), DataType::Integer);
+    assert_eq!(map_mysql_type("enum('int','blob')"), DataType::Text);
+    assert_eq!(map_mysql_type("point"), DataType::Text);
+}
+
+#[test]
+fn map_postgres_type_takes_no_length_of_time_for_a_number() {
+    assert_eq!(map_postgres_type("integer"), DataType::Integer);
+    assert_eq!(map_postgres_type("bigserial"), DataType::Integer);
+    assert_eq!(map_postgres_type("interval"), DataType::Text);
+    assert_eq!(map_postgres_type("point"), DataType::Text);
 }
 
 #[test]

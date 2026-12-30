@@ -203,8 +203,19 @@ impl FromValue for i32 {
     }
 }
 
+/// The number a text is, when it is one: an exact decimal comes from the database as text,
+/// to keep the digits a floating point number has no room for.
+pub(crate) fn number_in(text: &str) -> Option<f64> {
+    text.trim().parse().ok()
+}
+
 impl FromValue for f64 {
     fn from_value(column_name: &str, value: &Value) -> Result<Self, Error> {
+        if let Value::Text(text) = value
+            && let Some(number) = number_in(text)
+        {
+            return Ok(number);
+        }
         match value {
             Value::Real(v) => Ok(*v),
             Value::Integer(v) => Ok(*v as f64),

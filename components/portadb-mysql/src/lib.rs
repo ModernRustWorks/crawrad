@@ -5,7 +5,7 @@ use std::ops::ControlFlow;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use sqlx::types::Decimal;
+use sqlx::mysql::types::MySqlTime;
 use sqlx::types::chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use sqlx::{Column, Row as _, TypeInfo, ValueRef};
 
@@ -16,7 +16,7 @@ use portadb_core::error::Error;
 use portadb_core::options::ConnectOptions;
 use portadb_core::params::NamedParams;
 use portadb_core::row::Row;
-use portadb_core::row_ref::{RowRef, RowVisitor, ValueRef as PortaDbValueRef};
+use portadb_core::row_ref::{Converted, RowRef, RowVisitor, ValueRef as PortaDbValueRef};
 use portadb_core::value::Value;
 
 /// Driver for MySQL and MariaDB using the `sqlx` engine library.
@@ -101,14 +101,13 @@ impl RowVisitor for NoVisitor {
 struct SqlxMySqlRowRef<'a> {
     columns: &'a [String],
     row: &'a sqlx::mysql::MySqlRow,
+    converted: Converted,
 }
 
 /// Borrowed row view over a MySQL row.
 ///
-/// Unlike the owned `Row` conversion which formats temporal values, overflowing
-/// `BIGINT UNSIGNED` values, or unsupported MySQL types as owned `Value::Text`
-/// strings, typed borrowed decoding returns [`Error::TypeMismatch`] when a value
-/// cannot be borrowed directly without allocation.
+/// It gives the same values as the owned `Row`, except that a type neither can read is an
+/// [`Error::TypeMismatch`] here and `Value::Text("<unsupported mysql type: ...>")` there.
 impl<'a> RowRef for SqlxMySqlRowRef<'a> {
     fn columns(&self) -> &[String] {
         self.columns
@@ -130,10 +129,6 @@ impl<'a> RowRef for SqlxMySqlRowRef<'a> {
 
         match type_name {
             "BOOLEAN" | "BOOL" => {
-                let b: bool = self.row.try_get(index).map_err(map_sqlx_mysql_error)?;
-                Ok(PortaDbValueRef::Boolean(b))
-            }
-            "BIT" => {
                 let b: bool = self.row.try_get(index).map_err(map_sqlx_mysql_error)?;
                 Ok(PortaDbValueRef::Boolean(b))
             }
@@ -165,18 +160,6 @@ impl<'a> RowRef for SqlxMySqlRowRef<'a> {
                 let n: i64 = self.row.try_get(index).map_err(map_sqlx_mysql_error)?;
                 Ok(PortaDbValueRef::Integer(n))
             }
-            "BIGINT UNSIGNED" => {
-                let n: u64 = self.row.try_get(index).map_err(map_sqlx_mysql_error)?;
-                if let Ok(signed) = i64::try_from(n) {
-                    Ok(PortaDbValueRef::Integer(signed))
-                } else {
-                    Err(Error::TypeMismatch {
-                        column: self.columns[index].clone(),
-                        expected: "i64-compatible BIGINT UNSIGNED",
-                        found: type_name.to_string(),
-                    })
-                }
-            }
             "FLOAT" => {
                 let f: f32 = self.row.try_get(index).map_err(map_sqlx_mysql_error)?;
                 Ok(PortaDbValueRef::Real(f64::from(f)))
@@ -187,38 +170,20 @@ impl<'a> RowRef for SqlxMySqlRowRef<'a> {
             }
             "CHAR" | "VARCHAR" | "TEXT" | "TINYTEXT" | "MEDIUMTEXT" | "LONGTEXT" | "ENUM"
             | "SET" | "JSON" => {
-                let s: &str = self.row.try_get(index).map_err(map_sqlx_mysql_error)?;
+                // sqlx refuses `JSON` as text, which is how the server sends it.
+                let s: &str = self
+                    .row
+                    .try_get_unchecked(index)
+                    .map_err(map_sqlx_mysql_error)?;
                 Ok(PortaDbValueRef::Text(s))
-            }
-            "DECIMAL" | "NUMERIC" => {
-                // Borrowed RowRef cannot own a formatted String from Decimal.
-                if let Ok(s) = self.row.try_get::<&str, _>(index) {
-                    Ok(PortaDbValueRef::Text(s))
-                } else {
-                    Err(Error::TypeMismatch {
-                        column: self.columns[index].clone(),
-                        expected: "borrowed DECIMAL text",
-                        found: type_name.to_string(),
-                    })
-                }
             }
             "BINARY" | "VARBINARY" | "BLOB" | "TINYBLOB" | "MEDIUMBLOB" | "LONGBLOB" => {
                 let b: &[u8] = self.row.try_get(index).map_err(map_sqlx_mysql_error)?;
                 Ok(PortaDbValueRef::Blob(b))
             }
-            _ => {
-                if let Ok(s) = self.row.try_get::<&str, _>(index) {
-                    Ok(PortaDbValueRef::Text(s))
-                } else if let Ok(n) = self.row.try_get::<i64, _>(index) {
-                    Ok(PortaDbValueRef::Integer(n))
-                } else {
-                    Err(Error::TypeMismatch {
-                        column: self.columns[index].clone(),
-                        expected: "supported mysql type",
-                        found: type_name.to_string(),
-                    })
-                }
-            }
+            _ => self
+                .converted
+                .value(index, self.columns.len(), || value_of(self.row, index)),
         }
     }
 }
@@ -281,6 +246,7 @@ impl SqlxMySqlConnection {
                     let row_ref = SqlxMySqlRowRef {
                         columns: cols,
                         row: &mysql_row,
+                        converted: Converted::default(),
                     };
                     if visitor.visit(&row_ref)?.is_break() {
                         break;
@@ -479,138 +445,161 @@ fn bind_mysql_param<'q>(
     }
 }
 
+/// The value at `index` of a row.
+///
+/// Numbers, texts and bytes are what they are; what [`Value`] has no kind for comes as text:
+/// `DECIMAL` with every digit, dates and times, and a `BIGINT UNSIGNED` too large.
+fn value_of(row: &sqlx::mysql::MySqlRow, index: usize) -> Result<Value, Error> {
+    let raw = row.try_get_raw(index).map_err(map_sqlx_mysql_error)?;
+    if raw.is_null() {
+        return Ok(Value::Null);
+    }
+    let type_info = row.columns()[index].type_info();
+    let type_name = type_info.name();
+    Ok(match type_name {
+        "BOOLEAN" | "BOOL" => {
+            let b: bool = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Boolean(b)
+        }
+        "BIT" => {
+            // MySQL BIT(1) decodes as `bool`; wider BIT(N) values fall back to integer/blob.
+            if let Ok(b) = row.try_get::<bool, _>(index) {
+                Value::Boolean(b)
+            } else if let Ok(n) = row.try_get::<u64, _>(index) {
+                if let Ok(signed) = i64::try_from(n) {
+                    Value::Integer(signed)
+                } else {
+                    Value::Text(n.to_string())
+                }
+            } else {
+                let bytes: Vec<u8> = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+                Value::Blob(bytes)
+            }
+        }
+        "TINYINT" => {
+            let n: i8 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Integer(i64::from(n))
+        }
+        "TINYINT UNSIGNED" => {
+            let n: u8 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Integer(i64::from(n))
+        }
+        "SMALLINT" => {
+            let n: i16 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Integer(i64::from(n))
+        }
+        "SMALLINT UNSIGNED" => {
+            let n: u16 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Integer(i64::from(n))
+        }
+        "INT" | "MEDIUMINT" | "INTEGER" => {
+            let n: i32 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Integer(i64::from(n))
+        }
+        "INT UNSIGNED" | "MEDIUMINT UNSIGNED" => {
+            let n: u32 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Integer(i64::from(n))
+        }
+        "BIGINT" => {
+            let n: i64 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Integer(n)
+        }
+        "BIGINT UNSIGNED" => {
+            // Unsigned 64-bit values larger than `i64::MAX` do not fit in `Value::Integer`,
+            // so we preserve their exact decimal digits as `Value::Text`.
+            let n: u64 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            if let Ok(signed) = i64::try_from(n) {
+                Value::Integer(signed)
+            } else {
+                Value::Text(n.to_string())
+            }
+        }
+        "FLOAT" => {
+            let f: f32 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Real(f64::from(f))
+        }
+        "DOUBLE" => {
+            let f: f64 = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Real(f)
+        }
+        "CHAR" | "VARCHAR" | "TEXT" | "TINYTEXT" | "MEDIUMTEXT" | "LONGTEXT" | "ENUM" | "SET"
+        | "JSON" => {
+            // sqlx refuses `JSON` as text, which is how the server sends it.
+            let s: String = row.try_get_unchecked(index).map_err(map_sqlx_mysql_error)?;
+            Value::Text(s)
+        }
+        "DECIMAL" | "NUMERIC" => {
+            // The server sends it as text, which has room for more digits than `Decimal`.
+            let d: String = row.try_get_unchecked(index).map_err(map_sqlx_mysql_error)?;
+            Value::Text(d)
+        }
+        "DATE" => {
+            let d: NaiveDate = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Text(d.to_string())
+        }
+        "DATETIME" => {
+            let dt: NaiveDateTime = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Text(dt.to_string())
+        }
+        "TIMESTAMP" => {
+            let ts: DateTime<Utc> = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Text(ts.to_string())
+        }
+        "TIME" => {
+            // A `TIME` is also a length of time, below zero or past a day.
+            match row.try_get::<NaiveTime, _>(index) {
+                Ok(t) => Value::Text(t.to_string()),
+                Err(_) => {
+                    let t: MySqlTime = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+                    Value::Text(t.to_string())
+                }
+            }
+        }
+        "YEAR" => {
+            if let Ok(y) = row.try_get::<i16, _>(index) {
+                Value::Integer(i64::from(y))
+            } else if let Ok(y) = row.try_get::<u16, _>(index) {
+                Value::Integer(i64::from(y))
+            } else {
+                return Err(Error::TypeMismatch {
+                    column: row.columns()[index].name().to_string(),
+                    expected: "a year",
+                    found: type_name.to_string(),
+                });
+            }
+        }
+        "BINARY" | "VARBINARY" | "BLOB" | "TINYBLOB" | "MEDIUMBLOB" | "LONGBLOB" => {
+            let b: Vec<u8> = row.try_get(index).map_err(map_sqlx_mysql_error)?;
+            Value::Blob(b)
+        }
+        _ => {
+            if let Ok(s) = row.try_get::<String, _>(index) {
+                Value::Text(s)
+            } else if let Ok(n) = row.try_get::<i64, _>(index) {
+                Value::Integer(n)
+            } else {
+                return Err(Error::TypeMismatch {
+                    column: row.columns()[index].name().to_string(),
+                    expected: "supported mysql type",
+                    found: type_name.to_string(),
+                });
+            }
+        }
+    })
+}
+
 fn convert_sqlx_mysql_row(
     mysql_row: &sqlx::mysql::MySqlRow,
     columns: &Arc<[String]>,
 ) -> Result<Row, Error> {
-    let col_count = columns.len();
-    let mut values = Vec::with_capacity(col_count);
-
-    for i in 0..col_count {
-        let raw_val = mysql_row.try_get_raw(i).map_err(map_sqlx_mysql_error)?;
-        let v = if raw_val.is_null() {
-            Value::Null
-        } else {
-            let type_info = mysql_row.columns()[i].type_info();
-            let type_name = type_info.name();
-
-            match type_name {
-                "BOOLEAN" | "BOOL" => {
-                    let b: bool = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Boolean(b)
-                }
-                "BIT" => {
-                    // MySQL BIT(1) decodes as `bool`; wider BIT(N) values fall back to integer/blob.
-                    if let Ok(b) = mysql_row.try_get::<bool, _>(i) {
-                        Value::Boolean(b)
-                    } else if let Ok(n) = mysql_row.try_get::<u64, _>(i) {
-                        if let Ok(signed) = i64::try_from(n) {
-                            Value::Integer(signed)
-                        } else {
-                            Value::Text(n.to_string())
-                        }
-                    } else {
-                        let bytes: Vec<u8> = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                        Value::Blob(bytes)
-                    }
-                }
-                "TINYINT" => {
-                    let n: i8 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Integer(i64::from(n))
-                }
-                "TINYINT UNSIGNED" => {
-                    let n: u8 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Integer(i64::from(n))
-                }
-                "SMALLINT" => {
-                    let n: i16 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Integer(i64::from(n))
-                }
-                "SMALLINT UNSIGNED" => {
-                    let n: u16 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Integer(i64::from(n))
-                }
-                "INT" | "MEDIUMINT" | "INTEGER" => {
-                    let n: i32 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Integer(i64::from(n))
-                }
-                "INT UNSIGNED" | "MEDIUMINT UNSIGNED" => {
-                    let n: u32 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Integer(i64::from(n))
-                }
-                "BIGINT" => {
-                    let n: i64 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Integer(n)
-                }
-                "BIGINT UNSIGNED" => {
-                    // Unsigned 64-bit values larger than `i64::MAX` do not fit in `Value::Integer`,
-                    // so we preserve their exact decimal digits as `Value::Text`.
-                    let n: u64 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    if let Ok(signed) = i64::try_from(n) {
-                        Value::Integer(signed)
-                    } else {
-                        Value::Text(n.to_string())
-                    }
-                }
-                "FLOAT" => {
-                    let f: f32 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Real(f64::from(f))
-                }
-                "DOUBLE" => {
-                    let f: f64 = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Real(f)
-                }
-                "CHAR" | "VARCHAR" | "TEXT" | "TINYTEXT" | "MEDIUMTEXT" | "LONGTEXT" | "ENUM"
-                | "SET" | "JSON" => {
-                    let s: String = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Text(s)
-                }
-                "DECIMAL" | "NUMERIC" => {
-                    let d: Decimal = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Text(d.to_string())
-                }
-                "DATE" => {
-                    let d: NaiveDate = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Text(d.to_string())
-                }
-                "DATETIME" => {
-                    let dt: NaiveDateTime = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Text(dt.to_string())
-                }
-                "TIMESTAMP" => {
-                    let ts: DateTime<Utc> = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Text(ts.to_string())
-                }
-                "TIME" => {
-                    let t: NaiveTime = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Text(t.to_string())
-                }
-                "YEAR" => {
-                    if let Ok(y) = mysql_row.try_get::<i16, _>(i) {
-                        Value::Integer(i64::from(y))
-                    } else if let Ok(y) = mysql_row.try_get::<u16, _>(i) {
-                        Value::Integer(i64::from(y))
-                    } else {
-                        Value::Text(format!("<unsupported mysql type: {type_name}>"))
-                    }
-                }
-                "BINARY" | "VARBINARY" | "BLOB" | "TINYBLOB" | "MEDIUMBLOB" | "LONGBLOB" => {
-                    let b: Vec<u8> = mysql_row.try_get(i).map_err(map_sqlx_mysql_error)?;
-                    Value::Blob(b)
-                }
-                _ => {
-                    if let Ok(s) = mysql_row.try_get::<String, _>(i) {
-                        Value::Text(s)
-                    } else if let Ok(n) = mysql_row.try_get::<i64, _>(i) {
-                        Value::Integer(n)
-                    } else {
-                        Value::Text(format!("<unsupported mysql type: {type_name}>"))
-                    }
-                }
+    let values = (0..columns.len())
+        .map(|index| match value_of(mysql_row, index) {
+            Err(Error::TypeMismatch { found, .. }) => {
+                Ok(Value::Text(format!("<unsupported mysql type: {found}>")))
             }
-        };
-        values.push(v);
-    }
+            value => value,
+        })
+        .collect::<Result<Vec<Value>, Error>>()?;
 
     Ok(Row::with_columns(Arc::clone(columns), values))
 }

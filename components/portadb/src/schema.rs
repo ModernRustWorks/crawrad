@@ -229,7 +229,9 @@ fn map_sqlite_type(t: &str) -> DataType {
 
 fn map_postgres_type(t: &str) -> DataType {
     let s = t.to_ascii_uppercase();
-    if s.contains("INT") || s.contains("SERIAL") {
+    // An `interval` is a length of time and a `point` a place, whatever their letters.
+    let whole = s.contains("INT") && !s.starts_with("INTERVAL") && s != "POINT";
+    if whole || s.contains("SERIAL") {
         DataType::Integer
     } else if s.contains("CHAR") || s.contains("TEXT") {
         DataType::Text
@@ -245,8 +247,10 @@ fn map_postgres_type(t: &str) -> DataType {
 }
 
 fn map_mysql_type(t: &str) -> DataType {
-    let s = t.to_ascii_uppercase();
-    if s.contains("INT") {
+    // The name alone: what follows may be the values of an `enum('int', 'date')`.
+    let name = t.split(|c: char| !c.is_ascii_alphabetic()).next();
+    let s = name.unwrap_or_default().to_ascii_uppercase();
+    if s.contains("INT") && s != "POINT" {
         DataType::Integer
     } else if s.contains("CHAR")
         || s.contains("TEXT")
