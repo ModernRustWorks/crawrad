@@ -20,6 +20,9 @@ pub struct ColumnDef {
     pub name: String,
     /// Data type of the column.
     pub data_type: DataType,
+    /// The type as the database declares it, such as `varchar(40)`; empty when nobody
+    /// asked a database.
+    pub declared: String,
     /// Whether SQL NULL is permitted.
     pub nullable: bool,
     /// Part of the table's primary key; what `Dataset::post`/`delete` use to find the row.
@@ -33,9 +36,17 @@ impl ColumnDef {
         Self {
             name: name.into(),
             data_type,
+            declared: String::new(),
             nullable,
             primary_key: false,
         }
+    }
+
+    /// Keeps the type as the database declares it.
+    #[must_use]
+    pub fn declared(mut self, declared: impl Into<String>) -> Self {
+        self.declared = declared.into();
+        self
     }
 
     /// Marks this column as part of the table's primary key.

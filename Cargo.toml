@@ -51,6 +51,8 @@ members = [
     # A SUITE DE COMPONENTES — a "biblioteca de componentes" desta casa. Ver `components/README.md`.
     "components/datagrid",
     "components/datagrid-sql",
+    "components/fluentsql",
+    "components/fluentsql-macros",
     "components/portadb",
     "components/portadb-core",
     "components/portadb-derive",

@@ -1,3 +1,4 @@
+use crate::database::Database;
 use crate::driver::DriverTransaction;
 use crate::error::Error;
 use crate::executor::{BoxFuture, Executor};
@@ -9,15 +10,23 @@ use crate::row::Row;
 /// Guarantees automatic rollback on [`Drop`] if neither `commit` nor `rollback` was called.
 pub struct Transaction<'a> {
     pub(crate) inner: Option<Box<dyn DriverTransaction + 'a>>,
+    database: Database,
 }
 
 impl<'a> Transaction<'a> {
     /// Constructs a new transaction handle.
     #[must_use]
-    pub(crate) fn new(driver_tx: Box<dyn DriverTransaction + 'a>) -> Self {
+    pub(crate) fn new(driver_tx: Box<dyn DriverTransaction + 'a>, database: Database) -> Self {
         Self {
             inner: Some(driver_tx),
+            database,
         }
+    }
+
+    /// Returns the target database RDBMS type (e.g. SQLite, PostgreSQL).
+    #[must_use]
+    pub fn database(&self) -> Database {
+        self.database
     }
 
     /// Executes a SQL command within the transaction.

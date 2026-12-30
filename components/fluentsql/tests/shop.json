@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "dialect": "sqlserver",
+  "tables": {
+    "Customers": {
+      "columns": [
+        { "name": "CustomerId", "type": "int", "nullable": false },
+        { "name": "Full Name", "type": "nvarchar", "nullable": false },
+        { "name": "type", "type": "varchar" },
+        { "name": "Active", "type": "bit" },
+        { "name": "BirthDate", "type": "date" }
+      ]
+    },
+    "order_items": {
+      "columns": [
+        { "name": "id", "type": "bigint" },
+        { "name": "price", "type": "decimal" }
+      ]
+    }
+  }
+}

@@ -194,6 +194,9 @@ where
 {
     let mut rewritten = String::with_capacity(sql.len());
     let mut ordered_params = Vec::new();
+    // `$1` and `@p1` can be written again; each `?` is one more value.
+    let numbered = format_placeholder(1) != format_placeholder(2);
+    let mut names: Vec<&str> = Vec::new();
     let bytes = sql.as_bytes();
     // `sql[copied..i]` is read and not yet written.
     let mut copied = 0;
@@ -221,9 +224,14 @@ where
                 let value = params.get(name).ok_or_else(|| {
                     Error::query_error(format!("missing named parameter ':{name}'"))
                 })?;
-                ordered_params.push(value.clone());
+                let before = names.iter().position(|n| numbered && *n == name);
+                let place = before.unwrap_or_else(|| {
+                    names.push(name);
+                    ordered_params.push(value.clone());
+                    names.len() - 1
+                });
                 rewritten.push_str(&sql[copied..i]);
-                rewritten.push_str(&format_placeholder(ordered_params.len()));
+                rewritten.push_str(&format_placeholder(place + 1));
                 copied = end;
                 end
             }

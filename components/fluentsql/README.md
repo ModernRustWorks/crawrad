@@ -1,0 +1,78 @@
+# fluentsql
+
+SQL written as Rust. The tables and columns are names the compiler and the editor know, the values are always parameters, and one query is written for every database.
+
+```rust
+use fluentsql::prelude::*;
+
+mod schema {
+    fluentsql::schema!(); // the tables of the project's schema snapshot
+}
+use schema::{customers, orders};
+
+let (c, o) = (customers(), orders());
+let owing = select((c.name, o.total))
+    .from(o)
+    .join(c, c.id.eq(o.customer_id))
+    .filter(!o.paid)
+    .filter(o.total.gt(100))
+    .order_by(o.total.desc())
+    .limit(20);
+
+let statement = owing.to_sql(Dialect::Postgres)?; // `sql` and `params`
+```
+
+- **A wrong name does not compile**, and neither does a text against a number.
+- **No value is written in the SQL.** Each one is a parameter, whoever typed it.
+- **An empty field filters nothing**: `filter` takes an `Option`, so a search form is a list of `filter`s.
+- **What a database cannot do is an error that says so**, never SQL that is almost right.
+- **By itself it writes SQL and nothing else**, and depends on no driver. With the feature `portadb` it runs it too.
+
+## Running it
+
+With the feature `portadb`, a query runs on an engine, a connection or a transaction, and the rows come as the types asked for:
+
+```rust
+use fluentsql::portadb::Run;
+
+let rows: Vec<(String, f64)> = owing.fetch(&engine).await?;
+let changed = update(c).set(c.city.to("Recife")).filter(c.id.eq(7)).run(&mut transaction).await?;
+```
+
+SQLite, PostgreSQL, MySQL and SQL Server. The tests run the same queries on the four and expect the same answers.
+
+Without a snapshot, the tables are declared by hand:
+
+```rust
+fluentsql::table! {
+    customers { id: Integer, name: Text, birth: Date }
+}
+```
+
+## Totals, choices and queries inside others
+
+```rust
+let late = with("late", select((o.customer_id, o.total.sum().alias("total")))
+    .from(o)
+    .filter(!o.paid)
+    .group_by(o.customer_id)
+    .having(count_rows().ge(2)));
+let total = late.column::<Decimal>("total");
+
+select((c.name.upper(), total, case::<Text>().when(total.ge(1000), "call").otherwise("write")))
+    .from(c)
+    .join(&late, late.column::<Integer>("customer_id").eq(c.id))
+    .filter(exists(select(o.id).from(o).filter(o.customer_id.eq(c.id))));
+```
+
+A query of one column is a value: compare with it, look in it with `is_in`, or select it with `value()`. `union`, `union_all`, `intersect` and `except` put queries together, in the order they are written. The functions say the same thing in the four databases: `length` counts characters, `avg` of whole numbers has its decimals, `year` works where there is no `YEAR`.
+
+## Changing rows
+
+```rust
+insert_into(c).rows(people.iter().map(|p| (c.name.to(&p.name), c.city.to(p.city.as_deref()))));
+update(c).set(c.city.to("Recife")).filter(c.id.eq(7));
+delete_from(c).filter(c.city.is_null());
+```
+
+An `update` or a `delete_from` with no filter is refused: the one that is meant to reach every row says `all_rows()`. An insert of more rows than the database takes at once is split by `to_batches`, or run whole, inside a transaction, by `run_batches`.

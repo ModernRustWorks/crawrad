@@ -60,7 +60,7 @@ pub fn snapshot(url: &str) -> Result<portadb_core::schema_snapshot::SchemaSnapsh
                 .iter()
                 .map(|c| portadb_core::schema_snapshot::ColumnSnapshot {
                     name: c.name.clone(),
-                    kind: kind_name(c.data_type).to_string(),
+                    kind: declared(c),
                     nullable: c.nullable,
                 })
                 .collect();
@@ -240,6 +240,15 @@ fn value_kind(v: &portadb::Value) -> &'static str {
         portadb::Value::Blob(_) => "BLOB",
         portadb::Value::Boolean(_) => "BOOLEAN",
         portadb::Value::Text(_) | portadb::Value::Null => "TEXT",
+    }
+}
+
+/// The type a snapshot keeps: the database's own word for it, or the kind when it has none.
+fn declared(column: &portadb::ColumnDef) -> String {
+    if column.declared.is_empty() {
+        kind_name(column.data_type).to_string()
+    } else {
+        column.declared.clone()
     }
 }
 
@@ -649,7 +658,7 @@ pub fn snapshot_json(url: &str) -> Result<String, String> {
                 .iter()
                 .map(|c| portadb_core::schema_snapshot::ColumnSnapshot {
                     name: c.name.clone(),
-                    kind: kind_name(c.data_type).to_string(),
+                    kind: declared(c),
                     nullable: c.nullable,
                 })
                 .collect();

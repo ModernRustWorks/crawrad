@@ -2186,6 +2186,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
 
 [[package]]
+name = "fluentsql"
+version = "0.1.0"
+dependencies = [
+ "fluentsql",
+ "fluentsql-macros",
+ "portadb",
+ "tokio",
+]
+
+[[package]]
+name = "fluentsql-macros"
+version = "0.1.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "serde_json",
+ "syn 2.0.119",
+]
+
+[[package]]
 name = "flume"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

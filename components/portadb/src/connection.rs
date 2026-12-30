@@ -203,8 +203,9 @@ impl<C: DriverConnection> Connection<C> {
 
     /// Begins a database transaction.
     pub async fn begin(&mut self) -> Result<Transaction<'_>, Error> {
+        let database = self.database;
         let tx = self.driver_conn.begin_transaction().await?;
-        Ok(Transaction::new(tx))
+        Ok(Transaction::new(tx, database))
     }
 
     /// Begins a database transaction (alias for [`Connection::begin`]).

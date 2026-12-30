@@ -1,0 +1,1052 @@
+//! From the query to the text of each database. Every difference between them is here.
+
+use crate::change::{Assignment, Delete, Insert, Reach, Update};
+use crate::condition::Test;
+use crate::dialect::{Dialect, Placeholders};
+use crate::error::Error;
+use crate::expr::{Kind, Node, Piece};
+use crate::func::Func;
+use crate::query::Statement;
+use crate::select::{Among, Body, Core, Item, JoinKind, Order, Set, SetOp};
+use crate::table::{Related, Source, With};
+use crate::value::Value;
+
+/// A stretch of the statement. The parameters are numbered only when it is whole, for a
+/// `WITH` is written after what uses it and stands before.
+#[derive(Debug)]
+enum Part {
+    Text(String),
+    Param(Value),
+}
+
+/// A table the query can read columns of.
+#[derive(Debug)]
+struct Scope {
+    name: &'static str,
+    /// The columns, when it is a query and they are known.
+    columns: Option<Vec<String>>,
+}
+
+/// The statement so far.
+#[derive(Debug)]
+pub struct Writer {
+    dialect: Dialect,
+    placeholders: Placeholders,
+    parts: Vec<Part>,
+    /// The tables of each query that is open, the innermost last.
+    open: Vec<Vec<Scope>>,
+    with: Vec<(With, Vec<Part>)>,
+    /// Where in `parts` the `WITH` goes.
+    with_at: usize,
+    /// Equal values are one parameter: SQL Server groups by an expression only when it is,
+    /// letter by letter, the one selected.
+    shares: bool,
+}
+
+/// The rows to leave out and to give, as a database counts them.
+fn rows(count: u64) -> Value {
+    Value::Integer(i64::try_from(count).unwrap_or(i64::MAX))
+}
+
+impl Writer {
+    pub(crate) fn new(dialect: Dialect, placeholders: Placeholders) -> Self {
+        Writer {
+            dialect,
+            placeholders,
+            parts: Vec::new(),
+            open: Vec::new(),
+            with: Vec::new(),
+            with_at: 0,
+            shares: false,
+        }
+    }
+
+    pub(crate) fn finish(mut self) -> Result<Statement, Error> {
+        let after = self.parts.split_off(self.with_at);
+        let with = std::mem::take(&mut self.with);
+        let count = with.len();
+        for (i, (with, parts)) in with.into_iter().enumerate() {
+            self.push(if i == 0 { "WITH " } else { ", " });
+            self.name(with.with);
+            self.push(" AS (");
+            self.parts.extend(parts);
+            self.push(")");
+            if i + 1 == count {
+                self.push(" ");
+            }
+        }
+        self.parts.extend(after);
+
+        let mut sql = String::new();
+        let mut params: Vec<Value> = Vec::new();
+        for part in self.parts {
+            match part {
+                Part::Text(text) => sql.push_str(&text),
+                Part::Param(value) => {
+                    let same = self
+                        .shares
+                        .then(|| params.iter().position(|param| *param == value))
+                        .flatten();
+                    let n = same.unwrap_or_else(|| {
+                        params.push(value);
+                        params.len() - 1
+                    }) + 1;
+                    match (self.placeholders, self.dialect) {
+                        (Placeholders::Named, _) => sql.push_str(&format!(":p{n}")),
+                        (_, Dialect::Postgres) => sql.push_str(&format!("${n}")),
+                        (_, Dialect::SqlServer) => sql.push_str(&format!("@p{n}")),
+                        (_, Dialect::Sqlite | Dialect::MySql) => sql.push('?'),
+                    }
+                }
+            }
+        }
+        if params.len() > self.dialect.most_params() {
+            return Err(Error::TooMany(self.dialect));
+        }
+        Ok(Statement { sql, params })
+    }
+
+    fn push(&mut self, text: &str) {
+        if let Some(Part::Text(last)) = self.parts.last_mut() {
+            last.push_str(text);
+        } else {
+            self.parts.push(Part::Text(text.to_string()));
+        }
+    }
+
+    fn name(&mut self, name: &str) {
+        let quoted = self.dialect.quote(name);
+        self.push(&quoted);
+    }
+
+    /// Each of `items` by `write`, with commas between.
+    fn list<T>(
+        &mut self,
+        items: impl IntoIterator<Item = T>,
+        mut write: impl FnMut(&mut Self, T) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        for (i, item) in items.into_iter().enumerate() {
+            if i > 0 {
+                self.push(", ");
+            }
+            write(self, item)?;
+        }
+        Ok(())
+    }
+
+    fn unsupported(&self, what: &'static str) -> Error {
+        Error::Unsupported {
+            dialect: self.dialect,
+            what,
+        }
+    }
+
+    pub(crate) fn query(&mut self, body: &Body) -> Result<(), Error> {
+        self.body(body, true)
+    }
+
+    /// A query inside another. Its order matters only to the page it takes.
+    fn nested(&mut self, body: &Body) -> Result<(), Error> {
+        self.push("(");
+        self.body(body, body.is_paged())?;
+        self.push(")");
+        Ok(())
+    }
+
+    /// A query as a table without a name: where a database takes no parentheses, or no
+    /// `LIMIT`, it takes this.
+    fn whole_of(&mut self, body: &Body) -> Result<(), Error> {
+        self.push("SELECT * FROM ");
+        self.nested(body)?;
+        self.push(" AS ");
+        self.name("part");
+        Ok(())
+    }
+
+    fn body(&mut self, body: &Body, ordered: bool) -> Result<(), Error> {
+        let top = self.top(body);
+        self.open.push(Vec::new());
+        match &body.from {
+            Set::One(core) => self.core(core, top)?,
+            Set::Two { left, op, right } => {
+                if let Some(count) = top {
+                    self.push("SELECT TOP (");
+                    self.placeholder(rows(count));
+                    self.push(") * FROM (");
+                }
+                self.two(left, *op, right)?;
+                if top.is_some() {
+                    self.push(") AS ");
+                    self.name("part");
+                }
+            }
+        }
+        if ordered && !body.order.is_empty() {
+            self.push(" ORDER BY ");
+            self.list(&body.order, |w, order| w.order(order, body))?;
+        }
+        if top.is_none() {
+            self.page(body)?;
+        }
+        self.open.pop();
+        Ok(())
+    }
+
+    fn two(&mut self, left: &Body, op: SetOp, right: &Body) -> Result<(), Error> {
+        let (l, r) = (left.items().len(), right.items().len());
+        if l != r {
+            return Err(Error::UnevenColumns { left: l, right: r });
+        }
+        // The queries are read from the left, except that `INTERSECT` goes first in every
+        // database but SQLite.
+        let plain = !left.is_paged()
+            && match &left.from {
+                Set::One(_) => true,
+                Set::Two { op: before, .. } => {
+                    op != SetOp::Intersect || *before == SetOp::Intersect
+                }
+            };
+        if plain {
+            self.body(left, false)?;
+        } else {
+            self.whole_of(left)?;
+        }
+        self.push(match op {
+            SetOp::Union => " UNION ",
+            SetOp::UnionAll => " UNION ALL ",
+            SetOp::Intersect => " INTERSECT ",
+            SetOp::Except => " EXCEPT ",
+        });
+        if !right.is_paged() && matches!(right.from, Set::One(_)) {
+            self.body(right, false)
+        } else {
+            self.whole_of(right)
+        }
+    }
+
+    fn core(&mut self, core: &Core, top: Option<u64>) -> Result<(), Error> {
+        let from = core.from.as_ref().ok_or(Error::NoTable)?;
+        if core.items.is_empty() {
+            return Err(Error::NoColumns);
+        }
+        // The columns come before the tables in the text, and may be of any of them.
+        self.enter(from)?;
+        for join in &core.joins {
+            self.enter(&join.relation)?;
+        }
+
+        self.push("SELECT ");
+        if core.distinct {
+            self.push("DISTINCT ");
+        }
+        if let Some(count) = top {
+            self.push("TOP (");
+            self.placeholder(rows(count));
+            self.push(") ");
+        }
+        self.list(&core.items, Self::item)?;
+
+        // A join sees the tables before it and its own, never the ones after.
+        let mut later = self
+            .open
+            .last_mut()
+            .map(|open| open.split_off(1))
+            .unwrap_or_default()
+            .into_iter();
+        self.push(" FROM ");
+        self.relation(from);
+        for join in &core.joins {
+            if let (Some(open), Some(scope)) = (self.open.last_mut(), later.next()) {
+                open.push(scope);
+            }
+            self.push(match join.kind {
+                JoinKind::Inner => " JOIN ",
+                JoinKind::Left => " LEFT JOIN ",
+                JoinKind::Right => " RIGHT JOIN ",
+                JoinKind::Full if self.dialect == Dialect::MySql => {
+                    return Err(self.unsupported("FULL JOIN"));
+                }
+                JoinKind::Full => " FULL JOIN ",
+                JoinKind::Cross => " CROSS JOIN ",
+            });
+            self.relation(&join.relation);
+            if let Some(on) = &join.on {
+                self.push(" ON ");
+                self.test(&on.0)?;
+            }
+        }
+
+        if let Some(filter) = &core.filter {
+            self.push(" WHERE ");
+            self.test(&filter.0)?;
+        }
+        if !core.group.is_empty() {
+            self.push(" GROUP BY ");
+            self.list(&core.group, |w, item| {
+                // An expression with parameters is not the same to these databases
+                // when written twice, so the place of the selected one stands for it.
+                let place = (w.dialect != Dialect::SqlServer)
+                    .then(|| place(&item.node, &core.items))
+                    .flatten();
+                match place {
+                    Some(place) => w.push(&place.to_string()),
+                    None => {
+                        w.shares |= !matches!(item.node.0, Piece::Column { .. });
+                        w.node(&item.node)?;
+                    }
+                }
+                Ok(())
+            })?;
+        }
+        if let Some(having) = &core.having {
+            self.push(" HAVING ");
+            self.test(&having.0)?;
+        }
+        Ok(())
+    }
+
+    fn order(&mut self, order: &Order, body: &Body) -> Result<(), Error> {
+        match place(&order.node, body.items()) {
+            Some(place) => self.push(&place.to_string()),
+            None => self.node(&order.node)?,
+        }
+        if order.descending {
+            self.push(" DESC");
+        }
+        Ok(())
+    }
+
+    fn item(&mut self, item: &Item) -> Result<(), Error> {
+        self.node(&item.node)?;
+        if let Some(name) = &item.name {
+            self.push(" AS ");
+            self.name(name);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn insert(&mut self, query: &Insert) -> Result<(), Error> {
+        let mut columns = Vec::new();
+        if let Some((items, _)) = &query.query {
+            for item in items {
+                match &item.node.0 {
+                    Piece::Column { table, name, .. } if *table == query.into.name => {
+                        columns.push(*name);
+                    }
+                    _ => {
+                        return Err(Error::OtherTable {
+                            table: query.into.name.to_string(),
+                            column: item.output().unwrap_or("an expression").to_string(),
+                        });
+                    }
+                }
+            }
+        } else {
+            let first = query.rows.first().ok_or(Error::NoRows)?;
+            checked(query.into, first)?;
+            columns.extend(first.iter().map(|value| value.column));
+            if query.rows.len() > self.dialect.most_rows() {
+                return Err(Error::TooMany(self.dialect));
+            }
+        }
+        if columns.is_empty() {
+            return Err(Error::NoColumns);
+        }
+
+        self.push("INSERT INTO ");
+        self.whole(query.into);
+        self.push(" (");
+        self.list(&columns, |w, column| {
+            w.name(column);
+            Ok(())
+        })?;
+        self.push(")");
+        if !query.returning.is_empty() && self.dialect == Dialect::SqlServer {
+            self.push(" OUTPUT ");
+            self.list(&query.returning, |w, item| w.inserted(item, query.into))?;
+        }
+        if let Some((items, body)) = &query.query {
+            let gives = body.items().len();
+            if gives != items.len() {
+                return Err(Error::UnevenColumns {
+                    left: items.len(),
+                    right: gives,
+                });
+            }
+            self.push(" ");
+            if self.dialect == Dialect::MySql {
+                // It takes a `WITH` before the query, and none before the `INSERT`.
+                self.with_at = self.parts.len();
+            }
+            // On its own part, so that the `WITH` can come before it.
+            self.parts.push(Part::Text(String::new()));
+            self.body(body, body.is_paged())?;
+        } else {
+            self.push(" VALUES ");
+            self.values(&query.rows)?;
+        }
+        if !query.returning.is_empty() {
+            match self.dialect {
+                Dialect::SqlServer => {}
+                Dialect::MySql => {
+                    return Err(self.unsupported(
+                        "`returning`; its `LAST_INSERT_ID()` gives the number of the new row",
+                    ));
+                }
+                Dialect::Sqlite | Dialect::Postgres => {
+                    self.push(" RETURNING ");
+                    self.open.push(vec![Scope {
+                        name: query.into.name,
+                        columns: None,
+                    }]);
+                    self.list(&query.returning, Self::item)?;
+                    self.open.pop();
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn values(&mut self, rows: &[Vec<Assignment>]) -> Result<(), Error> {
+        let first = &rows[0];
+        self.list(rows.iter().enumerate(), |w, (i, row)| {
+            let even = row.len() == first.len()
+                && row
+                    .iter()
+                    .zip(first)
+                    .all(|(a, b)| a.column == b.column && a.table == b.table);
+            if !even {
+                return Err(Error::UnevenRows { row: i + 1 });
+            }
+            w.push("(");
+            // A new row has no column to read yet: no table is open.
+            w.list(row, |w, value| w.node(&value.value))?;
+            w.push(")");
+            Ok(())
+        })
+    }
+
+    /// A column of a new row in SQL Server, where the row answers by `inserted`.
+    fn inserted(&mut self, item: &Item, into: Source) -> Result<(), Error> {
+        let Piece::Column { table, name, .. } = &item.node.0 else {
+            return Err(self.unsupported("`returning` of anything but a column"));
+        };
+        if *table != into.name {
+            return Err(outside(table, name));
+        }
+        self.push("inserted.");
+        self.name(name);
+        if let Some(name) = &item.name {
+            self.push(" AS ");
+            self.name(name);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn update(&mut self, query: &Update) -> Result<(), Error> {
+        checked(query.table, &query.set)?;
+        self.open.push(Vec::new());
+        self.enter(&Related::Table(query.table))?;
+        self.push("UPDATE ");
+        let renamed = self.target(query.table);
+        self.push(" SET ");
+        self.list(&query.set, |w, value| {
+            w.name(value.column);
+            w.push(" = ");
+            w.node(&value.value)
+        })?;
+        if renamed {
+            self.push(" FROM ");
+            self.source(query.table);
+        }
+        self.reach(&query.reach)
+    }
+
+    pub(crate) fn delete(&mut self, query: &Delete) -> Result<(), Error> {
+        self.open.push(Vec::new());
+        self.enter(&Related::Table(query.from))?;
+        self.push("DELETE ");
+        if !(self.dialect == Dialect::SqlServer && query.from.is_renamed()) {
+            self.push("FROM ");
+        }
+        if self.target(query.from) {
+            self.push(" FROM ");
+            self.source(query.from);
+        }
+        self.reach(&query.reach)
+    }
+
+    /// The table a change is made to. SQL Server says only its name here, and then where
+    /// that name comes from: `true` when it is still to be said.
+    fn target(&mut self, table: Source) -> bool {
+        let later = self.dialect == Dialect::SqlServer && table.is_renamed();
+        if later {
+            self.name(table.name);
+        } else {
+            self.source(table);
+        }
+        later
+    }
+
+    fn reach(&mut self, reach: &Reach) -> Result<(), Error> {
+        match reach {
+            Reach::Unsaid => Err(Error::EveryRow),
+            Reach::Every => Ok(()),
+            Reach::Where(test) => {
+                self.push(" WHERE ");
+                self.test(&test.0)
+            }
+        }
+    }
+
+    /// The columns of `related` can be read from here on.
+    fn enter(&mut self, related: &Related) -> Result<(), Error> {
+        let scope = match related {
+            Related::Table(source) => Scope {
+                name: source.name,
+                columns: None,
+            },
+            Related::With(with) => {
+                self.register(with)?;
+                Scope {
+                    name: with.name,
+                    columns: Some(with.columns()?),
+                }
+            }
+        };
+        if let Some(open) = self.open.last_mut() {
+            if open
+                .iter()
+                .any(|before| before.name.eq_ignore_ascii_case(scope.name))
+            {
+                return Err(Error::RepeatedTable(scope.name.to_string()));
+            }
+            open.push(scope);
+        }
+        Ok(())
+    }
+
+    /// Writes the query of `with`, once, apart from the statement that uses it. The ones
+    /// it uses itself come before.
+    fn register(&mut self, with: &With) -> Result<(), Error> {
+        if let Some((before, _)) = self.with.iter().find(|(w, _)| w.with == with.with) {
+            return if before.body == with.body {
+                Ok(())
+            } else {
+                Err(Error::RepeatedTable(with.with.to_string()))
+            };
+        }
+        let parts = std::mem::take(&mut self.parts);
+        let open = std::mem::take(&mut self.open);
+        self.body(&with.body, with.body.is_paged())?;
+        self.open = open;
+        let body = std::mem::replace(&mut self.parts, parts);
+        self.with.push((with.clone(), body));
+        Ok(())
+    }
+
+    fn relation(&mut self, related: &Related) {
+        match related {
+            Related::Table(source) => self.source(*source),
+            Related::With(with) => {
+                self.name(with.with);
+                if with.name != with.with {
+                    self.push(" AS ");
+                    self.name(with.name);
+                }
+            }
+        }
+    }
+
+    /// The table by its full name.
+    fn whole(&mut self, source: Source) {
+        if let Some(schema) = source.schema {
+            self.name(schema);
+            self.push(".");
+        }
+        self.name(source.table);
+    }
+
+    fn source(&mut self, source: Source) {
+        self.whole(source);
+        if source.is_renamed() {
+            self.push(" AS ");
+            self.name(source.name);
+        }
+    }
+
+    /// SQL Server says the first rows at the beginning. Its `FETCH` takes no zero, and a
+    /// limit of zero is the same with or without an offset.
+    fn top(&self, body: &Body) -> Option<u64> {
+        let limit = body.limit?;
+        let whole = body.offset.is_none_or(|offset| offset == 0) || limit == 0;
+        (self.dialect == Dialect::SqlServer && whole).then_some(limit)
+    }
+
+    fn page(&mut self, body: &Body) -> Result<(), Error> {
+        if self.dialect == Dialect::SqlServer {
+            let Some(offset) = body.offset.filter(|offset| *offset > 0) else {
+                return Ok(());
+            };
+            if body.order.is_empty() {
+                return Err(self.unsupported("`offset` without an `order_by`"));
+            }
+            self.push(" OFFSET ");
+            self.placeholder(rows(offset));
+            self.push(" ROWS");
+            if let Some(limit) = body.limit {
+                self.push(" FETCH NEXT ");
+                self.placeholder(rows(limit));
+                self.push(" ROWS ONLY");
+            }
+            return Ok(());
+        }
+        match (body.limit, body.offset, self.dialect) {
+            (Some(limit), ..) => {
+                self.push(" LIMIT ");
+                self.placeholder(rows(limit));
+            }
+            // These two have no offset without a limit: their manuals say to give one
+            // that no table reaches.
+            (None, Some(_), Dialect::Sqlite) => self.push(" LIMIT -1"),
+            (None, Some(_), Dialect::MySql) => self.push(" LIMIT 18446744073709551615"),
+            _ => {}
+        }
+        if let Some(offset) = body.offset {
+            self.push(" OFFSET ");
+            self.placeholder(rows(offset));
+        }
+        Ok(())
+    }
+
+    fn placeholder(&mut self, value: Value) {
+        self.parts.push(Part::Param(value));
+    }
+
+    fn node(&mut self, node: &Node) -> Result<(), Error> {
+        match &node.0 {
+            Piece::Column { table, name, .. } => self.column(table, name)?,
+            Piece::Null => self.push("NULL"),
+            Piece::Output(name) => self.name(name),
+            Piece::Call { func, args } => self.call(*func, args)?,
+            Piece::Math { op, left, right } => {
+                self.operand(left)?;
+                self.push(op);
+                self.operand(right)?;
+            }
+            Piece::Case { when, other } => {
+                if when.is_empty() {
+                    return Err(Error::EmptyCase);
+                }
+                self.push("CASE");
+                for (test, value) in when {
+                    self.push(" WHEN ");
+                    self.test(test)?;
+                    self.push(" THEN ");
+                    self.node(value)?;
+                }
+                if let Some(other) = other {
+                    self.push(" ELSE ");
+                    self.node(other)?;
+                }
+                self.push(" END");
+            }
+            Piece::Query(body) => self.nested(body)?,
+            Piece::Param { value, kind, own } => self.param(value, *kind, *own),
+        }
+        Ok(())
+    }
+
+    /// A column of the nearest table called `table`.
+    fn column(&mut self, table: &'static str, name: &str) -> Result<(), Error> {
+        let scope = self
+            .open
+            .iter()
+            .rev()
+            .flatten()
+            .find(|scope| scope.name == table)
+            .ok_or_else(|| outside(table, name))?;
+        if let Some(columns) = &scope.columns
+            && !columns.iter().any(|column| column == name)
+        {
+            return Err(Error::NoSuchColumn {
+                table: table.to_string(),
+                column: name.to_string(),
+            });
+        }
+        self.name(table);
+        self.push(".");
+        self.name(name);
+        Ok(())
+    }
+
+    /// A side of an operation, which keeps the parentheses it was written with.
+    fn operand(&mut self, node: &Node) -> Result<(), Error> {
+        if matches!(node.0, Piece::Math { .. }) {
+            self.push("(");
+            self.node(node)?;
+            self.push(")");
+            return Ok(());
+        }
+        self.node(node)
+    }
+
+    /// `before`, the arguments with commas between, and `after`.
+    fn around(&mut self, before: &str, args: &[Node], after: &str) -> Result<(), Error> {
+        self.push(before);
+        self.list(args, |w, arg| w.node(arg))?;
+        self.push(after);
+        Ok(())
+    }
+
+    fn call(&mut self, func: Func, args: &[Node]) -> Result<(), Error> {
+        use Dialect::{MySql, Postgres, SqlServer, Sqlite};
+        let whole = |kind| matches!(kind, Kind::Integer | Kind::Flag);
+        let (before, after) = match (func, self.dialect) {
+            (Func::CountRows, _) => ("COUNT(*", ")"),
+            (Func::Count, _) => ("COUNT(", ")"),
+            (Func::CountDistinct, _) => ("COUNT(DISTINCT ", ")"),
+            // Each has its own idea of the type of a sum of whole numbers, and SQL Server
+            // of its size: a sum past two thousand million is an error there.
+            (Func::Sum(kind), Postgres) if whole(kind) => ("CAST(SUM(", ") AS bigint)"),
+            (Func::Sum(kind), MySql) if whole(kind) => ("CAST(SUM(", ") AS SIGNED)"),
+            (Func::Sum(kind), SqlServer) if whole(kind) => ("SUM(CAST(", " AS bigint))"),
+            (Func::Sum(_), _) => ("SUM(", ")"),
+            // SQL Server gives the average of whole numbers without its decimals.
+            (Func::Avg(kind), Postgres) if whole(kind) => ("CAST(AVG(", ") AS double precision)"),
+            (Func::Avg(kind), MySql) if whole(kind) => ("CAST(AVG(", ") AS DOUBLE)"),
+            (Func::Avg(kind), SqlServer) if whole(kind) => ("AVG(CAST(", " AS float))"),
+            (Func::Avg(_), _) => ("AVG(", ")"),
+            (Func::Min, _) => ("MIN(", ")"),
+            (Func::Max, _) => ("MAX(", ")"),
+            (Func::Lower, _) => ("LOWER(", ")"),
+            (Func::Upper, _) => ("UPPER(", ")"),
+            (Func::Trim, SqlServer) => ("LTRIM(RTRIM(", "))"),
+            (Func::Trim, _) => ("TRIM(", ")"),
+            // Characters: MySQL's `LENGTH` counts bytes, and SQL Server's leaves out the
+            // spaces at the end.
+            (Func::Length, MySql) => ("CHAR_LENGTH(", ")"),
+            (Func::Length, SqlServer) => ("(LEN(", " + N'.') - 1)"),
+            (Func::Length, _) => ("LENGTH(", ")"),
+            (Func::Concat, MySql) => ("CONCAT(", ")"),
+            (Func::Concat, _) => {
+                let between = if self.dialect == SqlServer {
+                    " + "
+                } else {
+                    " || "
+                };
+                self.push("(");
+                for (i, arg) in args.iter().enumerate() {
+                    if i > 0 {
+                        self.push(between);
+                    }
+                    self.node(arg)?;
+                }
+                self.push(")");
+                return Ok(());
+            }
+            (Func::Substring { start, length }, dialect) => {
+                let name = if matches!(dialect, Sqlite) {
+                    "SUBSTR("
+                } else {
+                    "SUBSTRING("
+                };
+                return self.around(name, args, &format!(", {start}, {length})"));
+            }
+            (Func::Replace, _) => ("REPLACE(", ")"),
+            (Func::Coalesce, _) => ("COALESCE(", ")"),
+            (Func::Abs, _) => ("ABS(", ")"),
+            // PostgreSQL rounds to decimals only the exact numbers.
+            (
+                Func::Round {
+                    kind: Kind::Real,
+                    decimals,
+                },
+                Postgres,
+            ) => {
+                let after = format!(" AS numeric), {decimals}) AS double precision)");
+                return self.around("CAST(ROUND(CAST(", args, &after);
+            }
+            (Func::Round { decimals, .. }, _) => {
+                return self.around("ROUND(", args, &format!(", {decimals})"));
+            }
+            (Func::Year | Func::Month | Func::Day, dialect) => {
+                let (name, letter) = match func {
+                    Func::Year => ("YEAR", "Y"),
+                    Func::Month => ("MONTH", "m"),
+                    _ => ("DAY", "d"),
+                };
+                let (before, after) = match dialect {
+                    Sqlite => (format!("CAST(strftime('%{letter}', "), ") AS INTEGER)"),
+                    Postgres => (format!("CAST(EXTRACT({name} FROM "), ") AS integer)"),
+                    MySql | SqlServer => (format!("{name}("), ")"),
+                };
+                return self.around(&before, args, after);
+            }
+            // SQLite keeps the time of Greenwich unless told; the others, that of the
+            // server.
+            (Func::Today, Sqlite) => ("DATE('now', 'localtime')", ""),
+            (Func::Today, SqlServer) => ("CAST(SYSDATETIME() AS date)", ""),
+            (Func::Today, _) => ("CURRENT_DATE", ""),
+            (Func::Now, Sqlite) => ("DATETIME('now', 'localtime')", ""),
+            (Func::Now, Postgres) => ("LOCALTIMESTAMP", ""),
+            (Func::Now, MySql) => ("NOW()", ""),
+            (Func::Now, SqlServer) => ("SYSDATETIME()", ""),
+        };
+        self.around(before, args, after)
+    }
+
+    /// A value that travels as text says what it is, where the database would not find
+    /// out: PostgreSQL compares no date with a text, and SQL Server reads one by the
+    /// language of the connection.
+    fn param(&mut self, value: &Value, kind: Kind, own: Option<&str>) {
+        let cast = match value {
+            Value::Text(text) => self.cast(text, kind, own),
+            _ => None,
+        };
+        let Some(cast) = cast else {
+            self.placeholder(value.clone());
+            return;
+        };
+        self.push("CAST(");
+        self.placeholder(value.clone());
+        if self.dialect == Dialect::Postgres {
+            // A driver that asks the server for the type of the parameter hears `text`.
+            self.push("::text");
+        }
+        self.push(" AS ");
+        self.push(&cast);
+        self.push(")");
+    }
+
+    fn cast(&self, text: &str, kind: Kind, own: Option<&str>) -> Option<String> {
+        use Dialect::{MySql, Postgres, SqlServer, Sqlite};
+        if let (Postgres, Some(own)) = (self.dialect, own) {
+            return Some(self.dialect.quote(own));
+        }
+        let name = match (self.dialect, kind) {
+            (Postgres, Kind::Decimal) => "numeric",
+            (Postgres, Kind::Date) => "date",
+            (Postgres, Kind::Time) => "time",
+            (Postgres, Kind::DateTime) if zoned(text) => "timestamptz",
+            (Postgres, Kind::DateTime) => "timestamp",
+            (Postgres, Kind::Uuid) => "uuid",
+            (Postgres, Kind::Json) => "json",
+            (SqlServer, Kind::Date) => "date",
+            (SqlServer, Kind::Time) => "time",
+            (SqlServer, Kind::DateTime) if zoned(text) => "datetimeoffset",
+            (SqlServer, Kind::DateTime) => "datetime2",
+            (SqlServer, Kind::Uuid) => "uniqueidentifier",
+            (Sqlite, Kind::Decimal) => "NUMERIC",
+            // As many decimals as were written, so none is lost.
+            (MySql, Kind::Decimal) => return Some(format!("DECIMAL(65, {})", scale(text, 30))),
+            (SqlServer, Kind::Decimal) => {
+                return Some(format!("decimal(38, {})", scale(text, 38)));
+            }
+            _ => return None,
+        };
+        Some(name.to_string())
+    }
+
+    /// The left side of a comparison. PostgreSQL compares a type of its own, such as an
+    /// enumeration, with a text only as text, unless the text can say it is of that type.
+    fn left<'n>(
+        &mut self,
+        node: &Node,
+        others: impl IntoIterator<Item = &'n Node>,
+    ) -> Result<(), Error> {
+        self.operand(node)?;
+        let own = matches!(
+            node.0,
+            Piece::Column {
+                kind: Kind::Other,
+                own: None,
+                ..
+            }
+        );
+        let text = others.into_iter().any(|other| {
+            matches!(
+                other.0,
+                Piece::Param {
+                    value: Value::Text(_),
+                    ..
+                }
+            )
+        });
+        if self.dialect == Dialect::Postgres && own && text {
+            self.push("::text");
+        }
+        Ok(())
+    }
+
+    fn test(&mut self, test: &Test) -> Result<(), Error> {
+        match test {
+            Test::Compare { left, op, right } => {
+                self.left(left, [right])?;
+                self.push(" ");
+                self.push(op);
+                self.push(" ");
+                self.operand(right)?;
+            }
+            Test::Between { node, low, high } => {
+                self.left(node, [low, high])?;
+                self.push(" BETWEEN ");
+                self.operand(low)?;
+                self.push(" AND ");
+                self.operand(high)?;
+            }
+            Test::In { node, among } => match among {
+                // `IN ()` is not SQL, and nothing is in an empty list.
+                Among::Values(values) if values.is_empty() => self.push("1 = 0"),
+                Among::Values(values) => {
+                    self.left(node, values)?;
+                    self.around(" IN (", values, ")")?;
+                }
+                Among::Query(body) => {
+                    self.operand(node)?;
+                    self.push(" IN ");
+                    if self.dialect == Dialect::MySql && body.is_paged() {
+                        // It takes no `LIMIT` right here, and one table further takes it.
+                        self.push("(");
+                        self.whole_of(body)?;
+                        self.push(")");
+                    } else {
+                        self.nested(body)?;
+                    }
+                }
+            },
+            Test::Exists(body) => {
+                self.push("EXISTS ");
+                self.nested(body)?;
+            }
+            Test::Null { node, is } => {
+                self.operand(node)?;
+                self.push(if *is { " IS NULL" } else { " IS NOT NULL" });
+            }
+            Test::Like {
+                node,
+                pattern,
+                around,
+            } => {
+                self.operand(node)?;
+                self.push(" LIKE ");
+                match around {
+                    None => self.placeholder(Value::Text(pattern.clone())),
+                    Some((before, after)) => {
+                        let plain = escaped(pattern);
+                        self.placeholder(Value::Text(format!("{before}{plain}{after}")));
+                        self.push(" ESCAPE '!'");
+                    }
+                }
+            }
+            Test::Is(node) => {
+                self.node(node)?;
+                let flag = matches!(
+                    node.0,
+                    Piece::Column {
+                        kind: Kind::Flag,
+                        ..
+                    }
+                );
+                if flag {
+                    self.push(" <> 0");
+                } else if self.dialect == Dialect::SqlServer {
+                    self.push(" = 1");
+                }
+            }
+            Test::All(tests) => self.group(tests, " AND ")?,
+            Test::Any(tests) => self.group(tests, " OR ")?,
+            Test::Not(test) => {
+                self.push("NOT (");
+                self.test(test)?;
+                self.push(")");
+            }
+        }
+        Ok(())
+    }
+
+    fn group(&mut self, tests: &[Test], between: &str) -> Result<(), Error> {
+        for (i, test) in tests.iter().enumerate() {
+            if i > 0 {
+                self.push(between);
+            }
+            let nested = matches!(test, Test::All(_) | Test::Any(_));
+            if nested {
+                self.push("(");
+            }
+            self.test(test)?;
+            if nested {
+                self.push(")");
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The place among `items`, from 1, of what is not a plain column and is there already.
+fn place(node: &Node, items: &[Item]) -> Option<usize> {
+    if matches!(node.0, Piece::Column { .. } | Piece::Output(_)) {
+        return None;
+    }
+    items
+        .iter()
+        .position(|item| item.node == *node)
+        .map(|at| at + 1)
+}
+
+fn outside(table: &str, column: &str) -> Error {
+    Error::TableNotInQuery {
+        table: table.to_string(),
+        column: column.to_string(),
+    }
+}
+
+/// The values of a change are of columns of `table`, one for each.
+fn checked(table: Source, values: &[Assignment]) -> Result<(), Error> {
+    if values.is_empty() {
+        return Err(Error::NoColumns);
+    }
+    for (i, value) in values.iter().enumerate() {
+        if value.table != table.name {
+            return Err(Error::OtherTable {
+                table: table.name.to_string(),
+                column: format!("{}.{}", value.table, value.column),
+            });
+        }
+        if values[..i]
+            .iter()
+            .any(|before| before.column == value.column)
+        {
+            return Err(Error::RepeatedColumn(value.column.to_string()));
+        }
+    }
+    Ok(())
+}
+
+/// `text` with the letters a pattern gives a meaning to made plain, by a `!` before them.
+/// Only SQL Server gives one to `[`; the others read `![` as the `[` it is.
+fn escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if matches!(c, '%' | '_' | '[' | '!') {
+            out.push('!');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// How many decimals `text` has, up to `most`.
+fn scale(text: &str, most: usize) -> usize {
+    text.trim()
+        .split_once('.')
+        .map_or(0, |(_, decimals)| decimals.len())
+        .min(most)
+}
+
+/// Whether a day and time says its distance from UTC, as `2026-12-31T10:00:00-03:00` and
+/// `...Z` do, and `2026-12-31 13:00:00 UTC`, as PortaDB reads one. Read as a time without one, it would be another moment.
+fn zoned(text: &str) -> bool {
+    text.split_once(':')
+        .is_some_and(|(_, time)| time.contains(['+', '-', 'Z', 'z']) || time.ends_with("UTC"))
+}

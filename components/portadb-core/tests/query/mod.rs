@@ -122,3 +122,21 @@ WHERE id = :id";
     let open = r"SELECT 'open\";
     assert_eq!(MySqlDialect.prepare_query(open, &p).unwrap().sql, open);
 }
+
+#[test]
+fn a_name_written_twice_is_one_parameter_where_it_has_a_number() {
+    let mut params = NamedParams::new();
+    params.insert("a", 1_i64);
+    params.insert("b", 2_i64);
+    let sql = "SELECT :a, :b, :a";
+    let numbered = crate::dialect::PostgresDialect
+        .prepare_query(sql, &params)
+        .expect("prepared");
+    assert_eq!(numbered.sql, "SELECT $1, $2, $1");
+    assert_eq!(numbered.params.len(), 2);
+    let marked = crate::dialect::MySqlDialect
+        .prepare_query(sql, &params)
+        .expect("prepared");
+    assert_eq!(marked.sql, "SELECT ?, ?, ?");
+    assert_eq!(marked.params.len(), 3);
+}

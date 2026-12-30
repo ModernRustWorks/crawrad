@@ -97,7 +97,7 @@ impl SchemaInspector {
                     let pk: i64 = r.get::<i64>("pk").unwrap_or(0);
 
                     let data_type = map_sqlite_type(&type_str);
-                    let mut col = ColumnDef::new(name, data_type, nullable);
+                    let mut col = ColumnDef::new(name, data_type, nullable).declared(type_str);
                     if pk > 0 {
                         col = col.primary_key();
                     }
@@ -122,7 +122,7 @@ impl SchemaInspector {
                     .collect();
 
                 // Only the search-path schema: a same-named table elsewhere must not add columns.
-                let sql = "SELECT column_name::text AS column_name, data_type::text AS data_type, is_nullable::text AS is_nullable FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :table ORDER BY ordinal_position";
+                let sql = "SELECT column_name::text AS column_name, (CASE data_type WHEN 'USER-DEFINED' THEN udt_name ELSE data_type END)::text AS data_type, is_nullable::text AS is_nullable FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = :table ORDER BY ordinal_position";
                 let rows = engine.query(sql, &params![("table", table)]).await?;
                 let mut schema = TableSchema::new();
                 for r in rows {
@@ -132,7 +132,8 @@ impl SchemaInspector {
                     let nullable = is_null_str.eq_ignore_ascii_case("YES");
 
                     let data_type = map_postgres_type(&type_str);
-                    let mut col = ColumnDef::new(name.clone(), data_type, nullable);
+                    let mut col =
+                        ColumnDef::new(name.clone(), data_type, nullable).declared(type_str);
                     if pk_columns.iter().any(|pk| pk == &name) {
                         col = col.primary_key();
                     }
@@ -141,7 +142,7 @@ impl SchemaInspector {
                 Ok(schema)
             }
             Database::MySql => {
-                let sql = "SELECT CAST(column_name AS CHAR) AS column_name, CAST(data_type AS CHAR) AS data_type, CAST(is_nullable AS CHAR) AS is_nullable, CAST(column_key AS CHAR) AS column_key FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = :table ORDER BY ordinal_position";
+                let sql = "SELECT CAST(column_name AS CHAR) AS column_name, CAST(column_type AS CHAR) AS data_type, CAST(is_nullable AS CHAR) AS is_nullable, CAST(column_key AS CHAR) AS column_key FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = :table ORDER BY ordinal_position";
                 let rows = engine.query(sql, &params![("table", table)]).await?;
                 let mut schema = TableSchema::new();
                 for r in rows {
@@ -152,7 +153,7 @@ impl SchemaInspector {
                     let column_key: String = r.get::<String>("column_key").unwrap_or_default();
 
                     let data_type = map_mysql_type(&type_str);
-                    let mut col = ColumnDef::new(name, data_type, nullable);
+                    let mut col = ColumnDef::new(name, data_type, nullable).declared(type_str);
                     if column_key.eq_ignore_ascii_case("PRI") {
                         col = col.primary_key();
                     }
@@ -191,7 +192,8 @@ impl SchemaInspector {
                     let nullable = is_null_str.eq_ignore_ascii_case("YES");
 
                     let data_type = map_sqlserver_type(&type_str);
-                    let mut col = ColumnDef::new(name.clone(), data_type, nullable);
+                    let mut col =
+                        ColumnDef::new(name.clone(), data_type, nullable).declared(type_str);
                     if pk_columns.iter().any(|pk| pk == &name) {
                         col = col.primary_key();
                     }

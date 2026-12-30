@@ -1,0 +1,22 @@
+[package]
+name = "fluentsql-macros"
+publish = false
+version = "0.1.0"
+edition = "2024"
+authors = ["Isaque Pinheiro"]
+description = "The macros of fluentsql: tables from a schema snapshot, or declared by hand"
+license = "MIT OR Apache-2.0"
+keywords = ["sql", "query", "macro", "database", "schema"]
+categories = ["database", "development-tools::procedural-macro-helpers"]
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro2 = "1.0"
+quote = "1.0"
+serde_json = "1.0"
+syn = { version = "2.0", features = ["full"] }
+
+[lints]
+workspace = true
