@@ -1068,6 +1068,11 @@ impl<'a, 'b, 'c> Brush<'a, 'b, 'c> {
         self.measure_on(Layer::Text, text)
     }
 
+    /// The size of `text` in the letter of the badges.
+    pub fn measure_in_badge(&mut self, text: &str) -> DVec2 {
+        self.measure_on(Layer::BadgeText, text)
+    }
+
     #[note("canvas-brush-brush-write")]
     pub fn write(&mut self, area: Rect, text: &str, c: [f32; 4], centered: bool) {
         self.write_into(area, text, c, centered);

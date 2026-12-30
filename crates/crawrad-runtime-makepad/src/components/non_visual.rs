@@ -32,6 +32,7 @@
 //! The contract with the RXP is at `crawrad-runtime-egui/src/lib.rs:2385-2407`
 //! (`fn selo_nao_visual`) and `:1785-1800` (the name, in `Align2::CENTER_TOP`).
 
+use crawrad_runtime::grid::fit_text;
 use makepad_widgets::{Rect, dvec2};
 
 use crate::MakepadCtl;
@@ -105,6 +106,23 @@ impl Badge {
     }
 }
 
+/// How wide the name under a badge may be, in the form's units: up to halfway to
+/// the nearest badge beside it, so that two names never write over each other.
+/// `None` when no badge is beside it.
+fn name_room(c: &MakepadCtl, scene: &Scene) -> Option<f32> {
+    let beside = scene.badges().filter(|other| {
+        other.id != c.id && (other.rect.y - c.rect.y).abs() < c.rect.h.max(other.rect.h)
+    });
+    let middle = |one: &MakepadCtl| one.rect.x + one.rect.w / 2.0;
+    beside
+        .map(|other| (middle(other) - middle(c)).abs() - NAME_GAP)
+        .reduce(f32::min)
+        .map(|room| room.max(c.rect.w))
+}
+
+/// What is left free between two names, in the form's units.
+const NAME_GAP: f32 = 4.0;
+
 impl ComponentDrawing for Badge {
     fn class_name(&self) -> &'static str {
         self.class
@@ -130,7 +148,7 @@ impl ComponentDrawing for Badge {
         false
     }
 
-    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, _scene: &Scene) {
+    fn draw(&self, p: &mut Brush, c: &MakepadCtl, r: Rect, scene: &Scene) {
         // `selo`/`escrever_no_selo`, and NOT `caixa`/`escrever`: the non-visual
         // is a designer overlay and always sits **in front of** every visual
         // component. The layer is [`crate::canvas::DrawSelo`]'s, emitted after
@@ -157,7 +175,9 @@ impl ComponentDrawing for Badge {
         // The name tells apart two `ActionList`s that are the same badge — it
         // is what a classic RAD IDE shows under the icon.
         let name = name_box(badge, p.medida(1.0));
-        p.write_in_badge(name, &c.name, MAKEPAD_NOME_NAO_VISUAL, true);
+        let room = name_room(c, scene).map_or(f64::MAX, |room| p.medida(room));
+        let words = fit_text(&c.name, room, true, |s| p.measure_in_badge(s).x);
+        p.write_in_badge(name, &words, MAKEPAD_NOME_NAO_VISUAL, true);
     }
 }
 

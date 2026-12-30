@@ -390,6 +390,51 @@ fn canvas_probe_wrapped_cell_produces_two_text_marks_on_two_lines() {
     );
 }
 
+/// A grid whose address comes while the program runs still shows its columns.
+#[test]
+fn a_grid_with_no_rows_read_shows_the_columns_of_the_form() {
+    let mut doc = Document::new("form", "Form");
+    let form = doc.node_mut("form").expect("the root");
+    form.set_rect(Rect::new(0.0, 0.0, 800.0, 600.0));
+    let reg = Registry::builtin();
+    let mut grid = reg
+        .instantiate("Grid", "grid1", Rect::new(10.0, 10.0, 400.0, 300.0))
+        .expect("Grid instantiates");
+    let column = |id: &str, field: &str, width: i64| {
+        let mut one = reg
+            .instantiate("GridColumn", id, Rect::new(0.0, 0.0, 28.0, 28.0))
+            .expect("GridColumn instantiates");
+        one.props.insert("field".into(), Value::Str(field.into()));
+        one.props.insert("width".into(), Value::Int(width));
+        one
+    };
+    for one in [column("col1", "day", 60), column("col2", "note", 0)] {
+        grid.children.push(one.id.clone());
+        doc.nodes.insert(one.id.clone(), one);
+    }
+    doc.add_child("form", grid).expect("grid goes in form");
+    let mut rt = MakepadRuntime::new();
+    rt.open(&doc).expect("open document");
+
+    let mut probe = Probe::default();
+    let mut p = Brush::probing(&mut probe, Transformacao::new(0.0, 0.0, 1.0));
+    paint_controls(
+        &mut p,
+        &rt.ctls,
+        &rt.ordem,
+        rt.modo,
+        rt.form_rect,
+        rt.form_font.as_ref(),
+        rt.paper(),
+    );
+    let marks = probe.marks();
+    assert_eq!(written(marks, "Day").rect.pos.x, 16.0);
+    assert_eq!(written(marks, "Note").rect.pos.x, 76.0);
+    // Nothing was read, so nothing is said about it.
+    let said = |m: &&Mark| m.text.as_deref().is_some_and(|t| t.contains("design"));
+    assert_eq!(marks.iter().find(said), None);
+}
+
 fn written(marks: &[Mark], text: &str) -> Mark {
     let found = marks.iter().find(|m| m.text.as_deref() == Some(text));
     found.cloned().expect("the text is on the canvas")

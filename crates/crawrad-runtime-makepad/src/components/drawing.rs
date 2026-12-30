@@ -101,6 +101,12 @@ impl<'a> Scene<'a> {
             .or_else(|| self.todos.values().find(|c| c.name == name_or_id))
     }
 
+    /// The controls drawn as a badge: the ones with no picture of their own.
+    pub fn badges(&self) -> impl Iterator<Item = &'a MakepadCtl> + '_ {
+        let badge = |c: &&MakepadCtl| !crate::components::e_visual(&c.class);
+        self.todos.values().filter(badge)
+    }
+
     #[note("components-drawing-scene-children")]
     pub fn children<'b>(&'b self, c: &'b MakepadCtl) -> impl Iterator<Item = &'a MakepadCtl> + 'b {
         c.children.iter().filter_map(|f| self.todos.get(f))

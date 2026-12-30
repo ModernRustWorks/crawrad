@@ -61,8 +61,8 @@ impl ComponentDrawing for Desenho {
             )
         };
 
-        if let Some(rows) = &c.design_rows {
-            p.with_clip(r, |p| draw_design_rows(p, c, r, rows, layout.row_height));
+        if c.design_rows.is_some() || !c.columns.is_empty() {
+            p.with_clip(r, |p| draw_design_rows(p, c, r, layout.row_height));
             return;
         }
 
@@ -142,27 +142,26 @@ const ROWS_FOOTER: [f32; 4] = rgb(0x26, 0x28, 0x2C);
 /// A bound grid at design time: the real header, the first rows of the
 /// table (read-only) and, at its foot, where they came from — or, without a
 /// connection, the columns of the last good read and why there are no rows.
-fn draw_design_rows(p: &mut Brush, c: &MakepadCtl, r: Rect, rows: &GridRows, row_h: f64) {
+///
+/// A grid whose rows nobody reads yet (its connection gets the address while the
+/// program runs) shows the columns written in the form, and no strip at its foot.
+fn draw_design_rows(p: &mut Brush, c: &MakepadCtl, r: Rect, row_h: f64) {
+    let rows = c.design_rows.as_ref();
+    let read = rows.map(GridRows::columns).unwrap_or_default();
+    let kinds = rows.map(GridRows::kinds).unwrap_or_default();
     let empty = Vec::new();
     let data = match rows {
-        GridRows::Ready { sample, .. } => &sample.rows,
+        Some(GridRows::Ready { sample, .. }) => &sample.rows,
         _ => &empty,
     };
-    let fallback: Vec<String> = (0..int_prop(c, "col_count", 5).max(1))
-        .map(|_| String::new())
-        .collect();
-    let header = if rows.columns().is_empty() {
-        &fallback
+    let fallback: Vec<String> = if c.columns.is_empty() {
+        vec![String::new(); int_prop(c, "col_count", 5).max(1) as usize]
     } else {
-        rows.columns()
+        c.columns.iter().map(|col| col.field.clone()).collect()
     };
+    let header = if read.is_empty() { &fallback } else { read };
     let numeric: Vec<bool> = (0..header.len())
-        .map(|i| {
-            matches!(
-                rows.kinds().get(i).map(String::as_str),
-                Some("INTEGER" | "REAL")
-            )
-        })
+        .map(|i| matches!(kinds.get(i).map(String::as_str), Some("INTEGER" | "REAL")))
         .collect();
     let cols = GridColumn::from_design(header, &numeric, &c.columns);
     // Without columns the grid looks as it did before: widths by how long the words are.
@@ -223,9 +222,10 @@ fn draw_design_rows(p: &mut Brush, c: &MakepadCtl, r: Rect, rows: &GridRows, row
             .collect();
         share_widths_clamped(r.size.x, &asked, &bounds)
     };
+    let footer_h = if rows.is_some() { row_h } else { 0.0 };
     let footer = Rect {
-        pos: dvec2(r.pos.x, r.pos.y + r.size.y - row_h),
-        size: dvec2(r.size.x, row_h),
+        pos: dvec2(r.pos.x, r.pos.y + r.size.y - footer_h),
+        size: dvec2(r.size.x, footer_h),
     };
     let has_summary = cols
         .iter()
@@ -366,7 +366,7 @@ fn draw_design_rows(p: &mut Brush, c: &MakepadCtl, r: Rect, rows: &GridRows, row
                 0 => Some(col.design_title(&Marks::default())),
                 _ => {
                     let src = col.source.unwrap_or(col_idx);
-                    let kind = rows.kinds().get(src).map(String::as_str);
+                    let kind = kinds.get(src).map(String::as_str);
                     Some(cell_text(col, kind, raw_cell))
                 }
             };
@@ -781,6 +781,9 @@ fn draw_design_rows(p: &mut Brush, c: &MakepadCtl, r: Rect, rows: &GridRows, row
             x += w;
         }
     }
+    let Some(rows) = rows else {
+        return;
+    };
     if let GridRows::Offline { reason, .. } = rows {
         let body = Rect {
             pos: dvec2(r.pos.x, r.pos.y + header_h),
@@ -789,7 +792,7 @@ fn draw_design_rows(p: &mut Brush, c: &MakepadCtl, r: Rect, rows: &GridRows, row
                 (footer.pos.y - summary_h - (r.pos.y + header_h)).max(0.0),
             ),
         };
-        let words = if rows.columns().is_empty() {
+        let words = if read.is_empty() {
             format!("No rows at design time: {reason}.")
         } else {
             format!("No rows at design time: {reason}. Columns come from the last successful read.")
