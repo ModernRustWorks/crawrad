@@ -1,16 +1,19 @@
 [package]
 name = "portadb-sqlite"
-publish = false
 version = "0.1.0"
 edition = "2024"
-authors = ["PortaDB Contributors"]
+rust-version = "1.95"
+authors = ["Isaque Pinheiro"]
 description = "PortaDB provider: SQLite through sqlx"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ModernRustWorks/crawrad"
+documentation = "https://docs.rs/portadb-sqlite"
+readme = "README.md"
 keywords = ["database", "sql", "portadb"]
 categories = ["database"]
 
 [dependencies]
-portadb-core = { path = "../portadb-core" }
+portadb-core = { path = "../portadb-core", version = "0.1.0" }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite"] }
 tokio = { version = "1.43", features = ["sync", "rt", "time"] }
 futures-util = { version = "0.3", default-features = false }

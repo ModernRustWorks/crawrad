@@ -1,11 +1,14 @@
 [package]
 name = "portadb-core"
-publish = false
 version = "0.1.0"
 edition = "2024"
-authors = ["PortaDB Contributors"]
+rust-version = "1.95"
+authors = ["Isaque Pinheiro"]
 description = "The types and contracts of PortaDB: values, rows, parameters, dialects and the driver SPI"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ModernRustWorks/crawrad"
+documentation = "https://docs.rs/portadb-core"
+readme = "README.md"
 keywords = ["database", "sql", "portadb"]
 categories = ["database"]
 

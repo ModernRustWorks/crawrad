@@ -1,12 +1,14 @@
 [package]
 name = "portadb-derive"
-publish = false
 version = "0.1.0"
 edition = "2024"
-authors = ["PortaDB Contributors"]
+rust-version = "1.95"
+authors = ["Isaque Pinheiro"]
 description = "The #[derive(FromRow)]: a row is decoded into a struct by the compiler, not by hand"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/example/portadb"
+repository = "https://github.com/ModernRustWorks/crawrad"
+documentation = "https://docs.rs/portadb-derive"
+readme = "README.md"
 keywords = ["database", "sql", "derive", "macro", "row"]
 categories = ["database", "development-tools::procedural-macro-helpers"]
 
@@ -18,9 +20,8 @@ proc-macro = true
 # into the application that uses the derive, so `syn` and `quote` never reach
 # the binary of somebody who only wanted to read a table.
 #
-# The same split `crawrad-component-derive` makes, for the same reason.
 [dependencies]
-portadb-core = { path = "../portadb-core", features = ["snapshot"] }
+portadb-core = { path = "../portadb-core", version = "0.1.0", features = ["snapshot"] }
 proc-macro2 = "1.0"
 quote = "1.0"
 syn = { version = "2.0", features = ["full", "extra-traits"] }

@@ -1,16 +1,19 @@
 [package]
 name = "portadb-mssql"
-publish = false
 version = "0.1.0"
 edition = "2024"
-authors = ["PortaDB Contributors"]
+rust-version = "1.95"
+authors = ["Isaque Pinheiro"]
 description = "PortaDB provider: SQL Server through tiberius"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ModernRustWorks/crawrad"
+documentation = "https://docs.rs/portadb-mssql"
+readme = "README.md"
 keywords = ["database", "sql", "portadb"]
 categories = ["database"]
 
 [dependencies]
-portadb-core = { path = "../portadb-core" }
+portadb-core = { path = "../portadb-core", version = "0.1.0" }
 tiberius = { version = "0.13", default-features = false, features = ["tds73", "rustls", "chrono", "rust_decimal"] }
 chrono = "0.4"
 rust_decimal = "1"

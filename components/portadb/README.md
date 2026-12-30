@@ -1,11 +1,7 @@
-# Connection
+# portadb
 
 A decoupled, driver-agnostic database connection engine abstraction for Rust.
 
-[![Crates.io](https://img.shields.io/badge/crates.io-v0.1.0-orange.svg)](https://crates.io/crates/portadb)
-[![Documentation](https://docs.rs/portadb/badge.svg)](https://docs.rs/portadb)
-[![License](https://img.shields.io/badge/license-MIT%2FApache--2.0-blue.svg)](LICENSE)
-[![Build](https://img.shields.io/badge/build-passing-brightgreen.svg)](https://github.com/example/portadb)
 
 ---
 
@@ -213,8 +209,7 @@ let sql: &'static str = portadb_derive::query!("SELECT id, name FROM contacts WH
 ```
 
 ```text
-error: the SQL does not match the schema snapshot:
-       - no column `phone` in table `contacts`
+error: the SQL does not match the schema snapshot: no column `phone` in table `contacts`
 ```
 
 The macro returns the string unchanged, and cargo checks it again whenever the
@@ -278,4 +273,3 @@ at your option.
 | `portadb-firebird` | Provider: Firebird through `rsfbclient`. |
 | `portadb-redis` | Provider: Redis. |
 | `portadb` | The engine applications use (`Engine`, `Connection`, pool, migrations, data views). Turns providers on by cargo feature and re-exports them. |
-| `portadb-crawrad` | The CrawRAD glue: palette components (`Connection`, `DataSet`, engines). |

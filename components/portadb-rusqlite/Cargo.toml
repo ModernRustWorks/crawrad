@@ -1,16 +1,19 @@
 [package]
 name = "portadb-rusqlite"
-publish = false
 version = "0.1.0"
 edition = "2024"
-authors = ["PortaDB Contributors"]
+rust-version = "1.95"
+authors = ["Isaque Pinheiro"]
 description = "PortaDB provider: SQLite through rusqlite"
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/ModernRustWorks/crawrad"
+documentation = "https://docs.rs/portadb-rusqlite"
+readme = "README.md"
 keywords = ["database", "sql", "portadb"]
 categories = ["database"]
 
 [dependencies]
-portadb-core = { path = "../portadb-core" }
+portadb-core = { path = "../portadb-core", version = "0.1.0" }
 rusqlite = { version = "0.43", features = ["bundled"] }
 tokio = { version = "1.43", features = ["sync", "rt", "time"] }
 
