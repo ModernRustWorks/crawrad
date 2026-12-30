@@ -17,7 +17,7 @@ files) or cannot be opened.
 
 # Examples
 
-```rust
+```rust,no_run
 use crawrad_os::clipboard::{read_text, write_text};
 
 if write_text("CrawRAD") {

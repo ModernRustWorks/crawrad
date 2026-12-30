@@ -7,9 +7,9 @@
 **A RAD IDE for Rust.** Drop components on a form, set them in the Object Inspector,
 double-click to write the event, build a native app.
 
-![status](https://img.shields.io/badge/status-pre--Beta-orange)
+![status](https://img.shields.io/badge/status-1.0-2f7d4f)
 ![rust](https://img.shields.io/badge/Rust-edition%202024-b7410e)
-![targets](https://img.shields.io/badge/targets-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Web-555)
+![targets](https://img.shields.io/badge/targets-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS%20%C2%B7%20Android%20%C2%B7%20Web-555)
 [![Manual](https://img.shields.io/badge/manual-read-2f7d4f)](https://isaquepinheiro.com.br/crawrad/manual/)
 [![Support](https://img.shields.io/badge/support-donate-ff69b4)](https://link.mercadopago.com.br/isaquepinheiro)
 
@@ -33,11 +33,16 @@ The full list, with what comes next, is in **[ROADMAP.md](ROADMAP.md)**. In shor
 
 - **Form Designer** with alignment, anchors, containers, z-order and a live Preview.
 - **Object Inspector** with property editors by type, events and data binding.
-- **Component palette** (51 components), including data-aware grids and non-visual
+- **Component palette** (55 components), including data-aware grids and non-visual
   components; your own components can be installed into the palette.
 - **Code editor** with a Rust language server (completion, diagnostics, go to
   definition, inlay hints) and a debugger.
-- **Build and Run** for desktop (Windows, Linux, macOS) and the web.
+- **Build and Run** for desktop (Windows, Linux, macOS), Android and the web.
+- **Publish**: an installer for Windows, a folder ready to copy for Linux and macOS, an
+  `.apk` for Android, a static folder for the web.
+- **Games**: the scenes of a game are drawn as a flow, and Rust is written for them.
+- **Source control, a terminal and an MCP server** in the IDE: an agent can do what the
+  menus do.
 
 ## Building the IDE
 
