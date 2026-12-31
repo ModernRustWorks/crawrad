@@ -189,14 +189,15 @@ pub fn workspace_info(
     is_dirty: bool,
     open_buffers: Vec<String>,
 ) -> ToolCallResult {
-    let slashes = |p: Option<String>| p.map(|p| p.replace('\\', "/"));
+    let slash = |p: String| p.replace('\\', "/");
+    let slashes = |p: Option<String>| p.map(slash);
     let result = json!({
         "workspace_root": slashes(root),
         "active_member": slashes(member),
-        "active_file": active_file,
+        "active_file": slashes(active_file),
         "center_view": center_view,
         "is_dirty": is_dirty,
-        "open_buffers": open_buffers,
+        "open_buffers": open_buffers.into_iter().map(slash).collect::<Vec<_>>(),
     });
     ToolCallResult::success_read_json(result)
 }
@@ -207,7 +208,7 @@ pub fn workspace_info_answer(
     active_file: Option<&Path>,
     center_view: &str,
     is_dirty: bool,
-    open_files: &[PathBuf],
+    open_files: &[&Path],
 ) -> Answer {
     let text = |p: Option<&Path>| p.map(|p| p.display().to_string());
     let a = text(active_file);

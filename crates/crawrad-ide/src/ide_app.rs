@@ -443,9 +443,6 @@ pub struct IdeApp {
     /// The Problems panel: errors and warnings of the last build, by file.
     #[rust]
     problems: Problems,
-    /// The rows a dialog's list drew (the Options page tree): text and rect.
-    #[rust]
-    dialog_rows: Vec<(String, Area)>,
     /// Pending one-time fit to screen geometry on startup.
     #[rust(true)]
     fit_on_screen_pending: bool,

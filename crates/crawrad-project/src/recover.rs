@@ -71,9 +71,23 @@ impl Mirror {
             .map_or(Ok(0), |r| sync(r, edits, &self.kept))
     }
 
+    /// As [`Mirror::sync`], of what the host gathered.
+    pub fn copy(&self, edits: &[(PathBuf, String)]) -> std::io::Result<usize> {
+        self.sync(edits.iter().map(|(f, t)| (f.as_path(), t.as_str())))
+    }
+
     #[note("recover-mirror-settle")]
     pub fn settle(&mut self, files: &[PathBuf]) {
         self.kept.retain(|k| !files.contains(k));
+    }
+
+    /// Keeps the copies of `files`, asked for and not brought back.
+    pub fn keep<'a>(&mut self, files: impl IntoIterator<Item = &'a Path>) {
+        let root = self.root.as_deref();
+        let inside = files
+            .into_iter()
+            .filter_map(|f| f.strip_prefix(root?).ok().map(Path::to_path_buf));
+        self.kept.extend(inside);
     }
 
     #[note("recover-mirror-answer")]
@@ -124,7 +138,7 @@ pub fn sync<'a>(
         let copy = dir.join(rel);
         if std::fs::read_to_string(&copy).ok().as_deref() != Some(text) {
             std::fs::create_dir_all(copy.parent().unwrap_or(&dir))?;
-            std::fs::write(&copy, text)?;
+            crawrad_os::safe_file::write(&copy, text)?;
         }
         kept.push(rel.to_path_buf());
     }
@@ -204,6 +218,11 @@ impl Offer {
         Self {
             rows: rows.collect(),
         }
+    }
+
+    /// Leaves in the offer only what is in `kept`.
+    pub fn retain(&mut self, kept: &[PathBuf]) {
+        self.rows.retain(|r| kept.contains(&r.file));
     }
 
     #[note("recover-offer-check")]

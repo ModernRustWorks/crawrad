@@ -1,7 +1,7 @@
 //! The jump history and which files are not the user's.
 
 use super::{
-    Choices, DEPTH, History, Pending, Place, editable_file, is_foreign, locked, place_label,
+    Aids, Choices, DEPTH, History, Pending, Place, editable_file, is_foreign, locked, place_label,
     tab_icon, word_at,
 };
 use std::path::{Path, PathBuf};
@@ -160,6 +160,24 @@ fn the_tab_icon_shows_the_lock() {
 }
 
 /// **Several definitions: choosing one gives it and the origin, once.**
+#[test]
+fn files_of_the_same_name_say_their_folder() {
+    let of = |folders: usize| -> Vec<PathBuf> {
+        let file = |i| PathBuf::from(format!("/work/crates/c{i}/src/lib.rs"));
+        (0..folders).map(file).collect()
+    };
+    let mut files = of(2);
+    files.push("/work/crates/c0/src/one.rs".into());
+    let rows = Aids::default().rows(&files);
+    assert_eq!(rows, ["lib.rs  …/c0/src", "lib.rs  …/c1/src", "one.rs"]);
+    // The list is made again at each drawing: a large project may not hold it back
+    let many = of(5_000);
+    let started = std::time::Instant::now();
+    assert_eq!(Aids::default().rows(&many)[4_999], "lib.rs  …/c4999/src");
+    let took = started.elapsed();
+    assert!(took.as_millis() < 1_000, "{took:?}");
+}
+
 #[test]
 fn choosing_among_definitions() {
     let mut c = Choices::default();
