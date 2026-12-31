@@ -382,7 +382,8 @@ fn resolve(sc: &mut SourceControl, args: &Value) -> Result<Value, String> {
             ));
         }
     };
-    std::fs::write(root.join(&path), &written).map_err(|e| format!("cannot write {path}: {e}"))?;
+    crawrad_os::safe_file::write(root.join(&path), &written)
+        .map_err(|e| format!("cannot write {path}: {e}"))?;
     let left = Conflicted::parse(&written).clashes().len();
     let said = match left {
         0 => format!("{path} has no clash left; scm.stage marks it resolved"),

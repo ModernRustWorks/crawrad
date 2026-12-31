@@ -815,7 +815,17 @@ impl Dataset {
                         let guard = self.inner.lock().expect("lock dataset");
                         (guard.source.clone(), guard.params.clone())
                     };
-                    let rows = read_table(&engine, &source, &schema, &given).await?;
+                    let rows = match read_table(&engine, &source, &schema, &given).await {
+                        Ok(rows) => rows,
+                        Err(why) => {
+                            // It is in the database: to stay in insert would write it twice
+                            self.back_to_browse();
+                            return Err(Error::QueryError(format!(
+                                "the record was saved, but the table could not be read again; \
+                                 refresh to see it: {why}"
+                            )));
+                        }
+                    };
                     // The new record: the last one holding what was written.
                     let written = |row: &Row| {
                         insert_cols

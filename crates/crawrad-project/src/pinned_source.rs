@@ -139,7 +139,7 @@ pub fn pin(member: &Path, to: &Pin) -> Result<bool, String> {
             // The local patch goes first: a manifest pinned without it would
             // build other crates than the ones this IDE writes code for.
             write_local(&root, &taken)?;
-            std::fs::write(&manifest, pinned)
+            crawrad_os::safe_file::write(&manifest, pinned)
                 .map_err(|e| format!("{}: {e}", manifest.display()))?;
             wrote = true;
         }
@@ -286,7 +286,7 @@ fn write_local(root: &Path, taken: &[Taken]) -> Result<bool, String> {
         std::fs::create_dir_all(folder).map_err(fail)?;
     }
     crate::project_template::merge_gitignore(root, "/.cargo/config.toml\n")?;
-    std::fs::write(&file, after).map_err(fail)?;
+    crawrad_os::safe_file::write(&file, after).map_err(fail)?;
     Ok(true)
 }
 
@@ -327,7 +327,7 @@ fn mend_to(root: &Path, local: &Path) -> bool {
             }
         }
     }
-    moved && std::fs::write(&file, doc.to_string()).is_ok()
+    moved && crawrad_os::safe_file::write(&file, doc.to_string()).is_ok()
 }
 
 /// What New Project's detail says a framework puts in `Cargo.toml`.

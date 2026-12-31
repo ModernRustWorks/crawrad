@@ -24,6 +24,14 @@ pub struct Connection<C: DriverConnection = DynConnection> {
     engine_name: &'static str,
     dialect: &'static (dyn Dialect + Send + Sync),
     capabilities: Capabilities,
+    /// The server hung up: this connection is of no more use.
+    lost: bool,
+}
+
+/// `result`, with `lost` set when it says that the connection is gone.
+pub(crate) fn noted<T>(lost: &mut bool, result: Result<T, Error>) -> Result<T, Error> {
+    *lost |= result.as_ref().is_err_and(Error::is_connection_lost);
+    result
 }
 
 impl Connection {
@@ -57,6 +65,7 @@ impl Connection {
             engine_name,
             dialect,
             capabilities,
+            lost: false,
         })
     }
 
@@ -108,17 +117,20 @@ impl<C: DriverConnection> Connection<C> {
             engine_name,
             dialect,
             capabilities,
+            lost: false,
         })
     }
 
     /// Executes a SQL statement with named parameters, returning the count of affected rows.
     pub async fn execute(&mut self, sql: &str, params: &NamedParams) -> Result<u64, Error> {
-        self.driver_conn.execute(sql, params).await
+        let result = self.driver_conn.execute(sql, params).await;
+        noted(&mut self.lost, result)
     }
 
     /// Queries the database returning a vector of [`Row`]s.
     pub async fn query(&mut self, sql: &str, params: &NamedParams) -> Result<Vec<Row>, Error> {
-        self.driver_conn.query(sql, params).await
+        let result = self.driver_conn.query(sql, params).await;
+        noted(&mut self.lost, result)
     }
 
     /// Hands each row to `on_row` as soon as the engine yields it, without
@@ -130,7 +142,8 @@ impl<C: DriverConnection> Connection<C> {
         params: &NamedParams,
         on_row: impl FnMut(Row) -> ControlFlow<()> + Send,
     ) -> Result<u64, Error> {
-        self.driver_conn.query_each(sql, params, on_row).await
+        let result = self.driver_conn.query_each(sql, params, on_row).await;
+        noted(&mut self.lost, result)
     }
 
     /// Hands each row as a borrowed [`RowRef`] to `visitor` as soon as the engine yields it,
@@ -141,7 +154,8 @@ impl<C: DriverConnection> Connection<C> {
         params: &NamedParams,
         visitor: &mut V,
     ) -> Result<u64, Error> {
-        self.driver_conn.query_each_ref(sql, params, visitor).await
+        let result = self.driver_conn.query_each_ref(sql, params, visitor).await;
+        noted(&mut self.lost, result)
     }
 
     /// Queries the database returning a vector of decoded items of type `T`.
@@ -196,15 +210,18 @@ impl<C: DriverConnection> Connection<C> {
             plan: None,
             on_row: &mut on_row,
         };
-        self.driver_conn
+        let result = self
+            .driver_conn
             .query_each_ref(sql, params, &mut visitor)
-            .await
+            .await;
+        noted(&mut self.lost, result)
     }
 
     /// Begins a database transaction.
     pub async fn begin(&mut self) -> Result<Transaction<'_>, Error> {
-        let tx = self.driver_conn.begin_transaction().await?;
-        Ok(Transaction::new(tx))
+        let begun = self.driver_conn.begin_transaction().await;
+        let tx = noted(&mut self.lost, begun)?;
+        Ok(Transaction::new(tx, &mut self.lost))
     }
 
     /// Begins a database transaction (alias for [`Connection::begin`]).
@@ -214,7 +231,14 @@ impl<C: DriverConnection> Connection<C> {
 
     /// Verifies the connection is alive and healthy.
     pub async fn ping(&mut self) -> Result<(), Error> {
-        self.driver_conn.ping().await
+        let result = self.driver_conn.ping().await;
+        noted(&mut self.lost, result)
+    }
+
+    /// Whether the server hung up on this connection. It does not come back: open another.
+    #[must_use]
+    pub fn is_lost(&self) -> bool {
+        self.lost
     }
 
     /// Gracefully closes the connection.
@@ -280,7 +304,7 @@ impl<C: DriverConnection> Executor for Connection<C> {
         sql: &'a str,
         params: &'a NamedParams,
     ) -> BoxFuture<'a, Result<u64, Error>> {
-        Box::pin(self.driver_conn.execute(sql, params))
+        Box::pin(self.execute(sql, params))
     }
 
     fn query<'a>(
@@ -288,7 +312,7 @@ impl<C: DriverConnection> Executor for Connection<C> {
         sql: &'a str,
         params: &'a NamedParams,
     ) -> BoxFuture<'a, Result<Vec<Row>, Error>> {
-        Box::pin(self.driver_conn.query(sql, params))
+        Box::pin(self.query(sql, params))
     }
 }
 

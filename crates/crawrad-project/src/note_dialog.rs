@@ -961,7 +961,7 @@ impl NoteDialogModel {
                 let manifest = std::fs::read_to_string(&cargo_toml_path).unwrap_or_default();
                 let note_crate = crawrad_codegen::dependencies::caminho_local_crate("crawrad-note");
                 let added = with_crawrad_note_dependency(&manifest, crate_dir, &note_crate)
-                    .map(|updated| std::fs::write(&cargo_toml_path, updated));
+                    .map(|updated| crawrad_os::safe_file::write(&cargo_toml_path, updated));
                 // Unpinned it still builds here, and the next generation retries.
                 let _ = crate::generator::pin_crates(crate_dir);
                 self.status = Some(match added {

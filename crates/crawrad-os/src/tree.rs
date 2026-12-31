@@ -58,16 +58,46 @@ impl ProcessTree {
         }
     }
 
-    /// An anonymous job that kills what is in it when its handle closes.
+    /// As [`ProcessTree::adopt`], for a command that runs to its end: only
+    /// [`ProcessTree::end`] kills. What the command leaves running on purpose, as a build
+    /// cache does, goes on when the tree is dropped.
     #[cfg(target_os = "windows")]
-    fn new_job() -> std::io::Result<Self> {
+    pub(crate) fn follow(child: &Child) -> std::io::Result<Self> {
+        use std::os::windows::io::AsRawHandle;
+        use win::*;
+        let tree = Self::bare_job()?;
+        // SAFETY: as in `adopt`.
+        match unsafe {
+            AssignProcessToJobObject(tree.job as HANDLE, child.as_raw_handle() as HANDLE)
+        } {
+            0 => Err(std::io::Error::last_os_error()),
+            _ => Ok(tree),
+        }
+    }
+
+    /// As on Windows; the tree is only the process.
+    #[cfg(not(target_os = "windows"))]
+    pub(crate) fn follow(child: &Child) -> std::io::Result<Self> {
+        Self::adopt(child)
+    }
+
+    /// An anonymous job, with no limit.
+    #[cfg(target_os = "windows")]
+    fn bare_job() -> std::io::Result<Self> {
         use win::*;
         // SAFETY: no attributes and no name: an anonymous job owned by us.
         let job = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if job.is_null() {
             return Err(std::io::Error::last_os_error());
         }
-        let tree = Self { job: job as isize };
+        Ok(Self { job: job as isize })
+    }
+
+    /// An anonymous job that kills what is in it when its handle closes.
+    #[cfg(target_os = "windows")]
+    fn new_job() -> std::io::Result<Self> {
+        use win::*;
+        let tree = Self::bare_job()?;
         // SAFETY: zeroed is a valid value of this plain C struct.
         let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { std::mem::zeroed() };
         limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
@@ -75,7 +105,7 @@ impl ProcessTree {
         // `limits`, which outlives the call.
         let set = unsafe {
             SetInformationJobObject(
-                job,
+                tree.job as HANDLE,
                 JobObjectExtendedLimitInformation,
                 (&raw const limits).cast(),
                 std::mem::size_of_val(&limits) as u32,
@@ -166,7 +196,7 @@ impl ProcessTree {
 impl Drop for ProcessTree {
     fn drop(&mut self) {
         // SAFETY: the handle is ours and closed once. Kill-on-close ends
-        // whatever is still in the tree.
+        // whatever is still in the tree, unless it only follows.
         unsafe { win::CloseHandle(self.job as win::HANDLE) };
     }
 }

@@ -37,10 +37,13 @@
 //! bar kept saying `building…` with the app already on screen. Building waits;
 //! launching detaches ([`detach`]).
 
+use crate::tree::ProcessTree;
 use crawrad_note::note;
 use std::io::Read;
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::mpsc::RecvTimeoutError;
+use std::time::Duration;
 
 #[note("process-no-console")]
 pub fn no_console(program: impl AsRef<std::ffi::OsStr>) -> Command {
@@ -282,6 +285,11 @@ pub enum Pipe {
     Stderr,
 }
 
+/// How often `stream` asks whether it was cancelled.
+const STREAM_TICK: Duration = Duration::from_millis(50);
+/// How long a cancelled child's last lines are waited for.
+const LAST_WORDS: Duration = Duration::from_millis(500);
+
 #[note("process-stream")]
 pub fn stream(
     cmd: &mut Command,
@@ -300,6 +308,7 @@ pub fn stream(
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("could not run {}: {e}", cmd.get_program().to_string_lossy()))?;
+    let tree = ProcessTree::follow(&child).ok();
 
     let stdout = child
         .stdout
@@ -312,16 +321,10 @@ pub fn stream(
 
     let (tx, rx) = std::sync::mpsc::channel();
     let tx_out = tx.clone();
-    let handle_out = std::thread::spawn(move || {
-        read_pipe(stdout, Pipe::Stdout, tx_out);
-    });
-    let tx_err = tx;
-    let handle_err = std::thread::spawn(move || {
-        read_pipe(stderr, Pipe::Stderr, tx_err);
-    });
+    std::thread::spawn(move || read_pipe(stdout, Pipe::Stdout, tx_out));
+    std::thread::spawn(move || read_pipe(stderr, Pipe::Stderr, tx));
 
     let mut outcome = Outcome::default();
-    let mut was_cancelled = false;
 
     let append_line = |outcome: &mut Outcome, pipe: Pipe, line: &str| match pipe {
         Pipe::Stdout => {
@@ -336,47 +339,42 @@ pub fn stream(
         }
     };
 
-    loop {
-        match rx.recv_timeout(std::time::Duration::from_millis(50)) {
-            Ok((pipe, line)) => {
-                on_line(pipe, &line);
-                append_line(&mut outcome, pipe, &line);
+    // The pipes close when the last program that has them ends, which may be one that the
+    // child left running. Cancel is asked until then, and the readers are never waited for.
+    let mut open = true;
+    let mut status = None;
+    while open || status.is_none() {
+        if open {
+            match rx.recv_timeout(STREAM_TICK) {
+                Ok((pipe, line)) => {
+                    on_line(pipe, &line);
+                    append_line(&mut outcome, pipe, &line);
+                }
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => open = false,
             }
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
-            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                break;
-            }
+        } else {
+            std::thread::sleep(STREAM_TICK);
         }
-
         if cancelled() {
-            was_cancelled = true;
-            kill_child(&mut child);
+            outcome.cancelled = true;
+            kill_child(&mut child, tree.as_ref());
             break;
         }
-
-        if let Ok(Some(status)) = child.try_wait() {
-            outcome.success = status.success();
-            break;
+        if status.is_none() {
+            status = child.try_wait().map_err(|e| e.to_string())?;
         }
     }
 
-    let _ = handle_out.join();
-    let _ = handle_err.join();
-
-    while let Ok((pipe, line)) = rx.try_recv() {
-        on_line(pipe, &line);
-        append_line(&mut outcome, pipe, &line);
-    }
-
-    if let Ok(status) = child.wait()
-        && !was_cancelled
-    {
-        outcome.success = status.success();
-    }
-
-    if was_cancelled {
-        outcome.success = false;
-        outcome.cancelled = true;
+    if outcome.cancelled {
+        // What was said until the kill. Nobody is left to hold the pipes for long.
+        while let Ok((pipe, line)) = rx.recv_timeout(LAST_WORDS) {
+            on_line(pipe, &line);
+            append_line(&mut outcome, pipe, &line);
+        }
+        let _ = child.wait();
+    } else {
+        outcome.success = status.is_some_and(|status| status.success());
     }
 
     Ok(outcome)
@@ -415,7 +413,9 @@ fn read_pipe<R: Read>(mut reader: R, pipe: Pipe, tx: std::sync::mpsc::Sender<(Pi
     }
 }
 
-fn kill_child(child: &mut std::process::Child) {
+/// Ends `child` and all it started. `tree` has the ones that `taskkill` misses because
+/// they were born while it made its list, or whose parent is already gone.
+fn kill_child(child: &mut std::process::Child, tree: Option<&ProcessTree>) {
     #[cfg(windows)]
     {
         let pid = child.id();
@@ -423,6 +423,12 @@ fn kill_child(child: &mut std::process::Child) {
             .args(["/F", "/T", "/PID", &pid.to_string()])
             .output();
     }
+    #[cfg(windows)]
+    if let Some(tree) = tree {
+        tree.end();
+    }
+    #[cfg(not(windows))]
+    let _ = tree;
     // `stream` made the child a group leader; the negative pid names the group.
     // The shell's own `kill`: slim images ship no `/bin/kill`.
     #[cfg(unix)]

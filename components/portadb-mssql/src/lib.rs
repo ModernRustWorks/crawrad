@@ -3,6 +3,7 @@ use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Utc};
 use rust_decimal::Decimal;
@@ -243,6 +244,7 @@ impl DriverTrait for MsSqlDriver {
 
         Ok(MsSqlConnection {
             inner: Arc::new(tokio::sync::Mutex::new(Some(client))),
+            undo: Arc::default(),
         })
     }
 }
@@ -250,6 +252,8 @@ impl DriverTrait for MsSqlDriver {
 /// Active connection handle backed by `tiberius::Client`.
 pub struct MsSqlConnection {
     inner: Arc<tokio::sync::Mutex<Option<Client<Compat<TcpStream>>>>>,
+    /// A transaction was let go, and its `ROLLBACK` is still to be sent.
+    undo: Arc<AtomicBool>,
 }
 
 enum RowSink<'s, F, V> {
@@ -444,7 +448,7 @@ impl MsSqlConnection {
         V: RowVisitor + Send,
     {
         let prepared = SqlServerDialect.prepare_query(sql, params)?;
-        let mut guard = self.inner.lock().await;
+        let mut guard = self.ready().await?;
         let client = guard
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -496,10 +500,36 @@ impl MsSqlConnection {
     }
 }
 
+type Held<'a> = tokio::sync::MutexGuard<'a, Option<Client<Compat<TcpStream>>>>;
+
+/// Sends the `ROLLBACK` of a transaction that was let go. That there was none open any more
+/// is no error; that the connection is gone is one.
+async fn undo_what_was_let_go(held: &mut Held<'_>, undo: &AtomicBool) -> Result<(), Error> {
+    if undo.load(Ordering::SeqCst)
+        && let Some(conn) = held.as_mut()
+    {
+        let sent = run_batch(conn, "ROLLBACK;").await;
+        if let Err(why @ Error::ConnectionLost(_)) = sent {
+            return Err(why);
+        }
+        undo.store(false, Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+impl MsSqlConnection {
+    /// The connection, with nothing left open by who used it before.
+    async fn ready(&self) -> Result<Held<'_>, Error> {
+        let mut held = self.inner.lock().await;
+        undo_what_was_let_go(&mut held, &self.undo).await?;
+        Ok(held)
+    }
+}
+
 impl DriverConnection for MsSqlConnection {
     async fn execute(&mut self, sql: &str, params: &NamedParams) -> Result<u64, Error> {
         let prepared = SqlServerDialect.prepare_query(sql, params)?;
-        let mut guard = self.inner.lock().await;
+        let mut guard = self.ready().await?;
         let client = guard
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -546,7 +576,7 @@ impl DriverConnection for MsSqlConnection {
 
     async fn begin_transaction(&mut self) -> Result<Box<dyn DriverTransaction + '_>, Error> {
         {
-            let mut guard = self.inner.lock().await;
+            let mut guard = self.ready().await?;
             let client = guard
                 .as_mut()
                 .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -558,6 +588,14 @@ impl DriverConnection for MsSqlConnection {
             is_active: true,
         });
         Ok(tx)
+    }
+
+    async fn ping(&mut self) -> Result<(), Error> {
+        let mut held = self.ready().await?;
+        let conn = held
+            .as_mut()
+            .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
+        run_batch(conn, "SELECT 1;").await.map(|_| ())
     }
 
     async fn close(&mut self) -> Result<(), Error> {
@@ -616,11 +654,14 @@ impl DriverTransaction for MsSqlTransaction<'_> {
                 return Err(Error::TransactionAlreadyClosed);
             }
             self.is_active = false;
+            // Unless the server says that it is done
+            self.conn.undo.store(true, Ordering::SeqCst);
             let mut guard = self.conn.inner.lock().await;
             let client = guard
                 .as_mut()
                 .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
             run_batch(client, "COMMIT;").await?;
+            self.conn.undo.store(false, Ordering::SeqCst);
             Ok(())
         })
     }
@@ -645,14 +686,16 @@ impl Drop for MsSqlTransaction<'_> {
     fn drop(&mut self) {
         if self.is_active {
             self.is_active = false;
-            let inner_clone = Arc::clone(&self.conn.inner);
-            tokio::spawn(async move {
-                if let Ok(mut guard) = inner_clone.try_lock()
-                    && let Some(client) = guard.as_mut()
-                {
-                    let _ = run_batch(client, "ROLLBACK;").await;
-                }
-            });
+            self.conn.undo.store(true, Ordering::SeqCst);
+            // Now, to free what it holds. If there is no time for it, or no runtime, the
+            // next command of this connection sends it first.
+            if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+                let (inner, undo) = (Arc::clone(&self.conn.inner), Arc::clone(&self.conn.undo));
+                runtime.spawn(async move {
+                    let mut held = inner.lock().await;
+                    let _ = undo_what_was_let_go(&mut held, &undo).await;
+                });
+            }
         }
     }
 }

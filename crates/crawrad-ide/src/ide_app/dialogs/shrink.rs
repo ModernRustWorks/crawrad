@@ -97,9 +97,9 @@ impl IdeApp {
 
         match apply_shrink(&dialog.manifest, &dialog.checked) {
             Ok(new_manifest) => {
-                if let Err(err) = std::fs::write(&dialog.manifest_path, &new_manifest) {
+                if let Err(e) = crawrad_os::safe_file::write(&dialog.manifest_path, &new_manifest) {
                     self.status = Some(format!(
-                        "Shrink tips: cannot write {}: {err}",
+                        "Shrink tips: cannot write {}: {e}",
                         dialog.manifest_path.display()
                     ));
                     return;

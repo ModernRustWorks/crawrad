@@ -424,6 +424,43 @@ fn a_folder_we_published_before_is_emptied() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// **A publish that fails in the middle leaves the last one whole**, and the next goes in.
+#[test]
+fn a_publish_that_fails_leaves_the_last_one() {
+    let dir = publish_dir("half");
+    let page = |dir: &Path| std::fs::read_to_string(dir.join("page.txt")).ok();
+    let fill = |text: &'static str| {
+        move |fresh: &Path| {
+            std::fs::create_dir_all(fresh.join("lib")).unwrap();
+            std::fs::write(fresh.join("lib").join("a.js"), text).unwrap();
+            std::fs::write(fresh.join("page.txt"), text).map_err(|e| e.to_string())
+        }
+    };
+    super::replace_destination(&dir, fill("first")).unwrap();
+    assert_eq!(page(&dir).as_deref(), Some("first"));
+
+    let full = super::replace_destination(&dir, |fresh| {
+        fill("half")(fresh)?;
+        Err::<(), _>("there is no space left".to_string())
+    });
+    assert_eq!(full.unwrap_err(), "there is no space left");
+    assert_eq!(page(&dir).as_deref(), Some("first"), "the last good one");
+    let mut fresh = dir.as_os_str().to_os_string();
+    fresh.push(".new");
+    let fresh = std::path::PathBuf::from(fresh);
+    assert!(!fresh.exists(), "half a publish was left behind");
+
+    // A computer that stopped in the middle leaves the folder, and it is known as ours
+    std::fs::create_dir_all(&fresh).unwrap();
+    std::fs::write(fresh.join(super::PUBLISH_MARKER), "").unwrap();
+    std::fs::write(fresh.join("junk"), "").unwrap();
+    super::replace_destination(&dir, fill("second")).unwrap();
+    assert_eq!(page(&dir).as_deref(), Some("second"));
+    assert!(dir.join("lib").join("a.js").is_file());
+    assert!(!dir.join("junk").exists() && !fresh.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// An empty folder, and one that was never there, are both ready as they are.
 #[test]
 fn an_empty_folder_and_a_missing_one_are_both_ready() {

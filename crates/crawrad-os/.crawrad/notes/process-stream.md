@@ -17,6 +17,9 @@ everything like `wait` does. `cancelled` is polled (about every 50 ms); when
 it returns true the child is killed and the result is `Ok` with
 `success: false` and `cancelled: true`.
 
+Cancel ends everything the child started, also what is born during the kill and what a
+finished child left running, and never waits for a program that keeps the pipes open.
+
 This exists so the user sees live compiler progress (which crate is currently
 compiling, N / M counter, and console output) instead of freezing on a modal
 spinner until the child exits.

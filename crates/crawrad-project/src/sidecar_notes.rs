@@ -234,7 +234,7 @@ pub fn save_note(project_root: &Path, note: &SidecarNote) -> Result<PathBuf, Str
     let filename = format!("{}.md", note.id);
     let file_path = dir.join(&filename);
     let content = note.to_markdown();
-    fs::write(&file_path, content)
+    crawrad_os::safe_file::write(&file_path, content)
         .map_err(|e| format!("Failed to write note '{}': {e}", file_path.display()))?;
     Ok(file_path)
 }
