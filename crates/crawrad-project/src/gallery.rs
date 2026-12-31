@@ -53,7 +53,7 @@ struct RawEntry {
     subfolder: Option<String>,
 }
 
-struct TempDirGuard(PathBuf);
+pub(crate) struct TempDirGuard(pub(crate) PathBuf);
 
 impl Drop for TempDirGuard {
     fn drop(&mut self) {
@@ -228,24 +228,24 @@ fn is_safe_id(id: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-fn validate_relative_subpath(raw: &str, field: &str, id: &str) -> Result<(), String> {
+pub(crate) fn validate_relative_subpath(raw: &str, field: &str, id: &str) -> Result<(), String> {
     if raw.trim().is_empty() {
-        return Err(format!("Gallery entry '{id}' has an empty `{field}`."));
+        return Err(format!("Entry '{id}' has an empty `{field}`."));
     }
     if raw.starts_with('/') || raw.starts_with('\\') {
         return Err(format!(
-            "Gallery entry '{id}' `{field}` must be relative, got '{raw}'."
+            "Entry '{id}' `{field}` must be relative, got '{raw}'."
         ));
     }
     let bytes = raw.as_bytes();
     if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
         return Err(format!(
-            "Gallery entry '{id}' `{field}` must not contain a drive prefix, got '{raw}'."
+            "Entry '{id}' `{field}` must not contain a drive prefix, got '{raw}'."
         ));
     }
     if raw.split(['/', '\\']).any(|seg| seg == "..") {
         return Err(format!(
-            "Gallery entry '{id}' `{field}` must not contain `..`, got '{raw}'."
+            "Entry '{id}' `{field}` must not contain `..`, got '{raw}'."
         ));
     }
     let path = Path::new(raw);
@@ -258,7 +258,7 @@ fn validate_relative_subpath(raw: &str, field: &str, id: &str) -> Result<(), Str
         })
     {
         return Err(format!(
-            "Gallery entry '{id}' `{field}` is not a safe relative path: '{raw}'."
+            "Entry '{id}' `{field}` is not a safe relative path: '{raw}'."
         ));
     }
     Ok(())

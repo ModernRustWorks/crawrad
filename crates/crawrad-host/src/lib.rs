@@ -19,6 +19,7 @@ pub mod data_tool;
 pub mod dataset_columns;
 pub mod debug;
 pub mod debug_panel;
+pub mod demos_tool;
 pub mod design_rows;
 pub mod disk_watch;
 pub mod document;

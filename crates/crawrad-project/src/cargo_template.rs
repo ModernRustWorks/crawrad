@@ -334,6 +334,11 @@ impl CargoTemplate {
 ///
 /// Refuses URLs starting with `-` to prevent option injection.
 pub fn fetch_git(url: &str, into: &Path) -> Result<PathBuf, String> {
+    fetch_git_at(url, None, into)
+}
+
+/// [`fetch_git`] of a branch or a tag, and of the newest state with none.
+pub fn fetch_git_at(url: &str, at: Option<&str>, into: &Path) -> Result<PathBuf, String> {
     let trimmed = url.trim();
     if trimmed.is_empty() {
         return Err("Git URL must not be empty.".to_string());
@@ -346,6 +351,7 @@ pub fn fetch_git(url: &str, into: &Path) -> Result<PathBuf, String> {
         .arg("clone")
         .arg("--depth")
         .arg("1")
+        .args(at.map(|name| format!("--branch={name}")))
         .arg("--")
         .arg(trimmed)
         .arg(into)

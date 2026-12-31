@@ -275,6 +275,11 @@ pub fn unsaved_work_refusal() -> Answer {
     (ToolCallResult::error_text("unsaved-work", said), "rejected")
 }
 
+/// Builds the refusal of a framework there is not, with `why`.
+pub fn no_framework(why: String) -> Answer {
+    (ToolCallResult::error_text("invalid-params", why), "error")
+}
+
 /// Validates the path argument for `project.open`.
 pub fn check_open_path(args: &Value) -> Result<PathBuf, Answer> {
     let Some(path_str) = cargo_tool::nonempty(args, "path") else {

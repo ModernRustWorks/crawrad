@@ -2,6 +2,12 @@
 
 Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
+## Unreleased
+
+- An agent lists the finished programs of
+  [crawrad-demos](https://github.com/ModernRustWorks/crawrad-demos) and copies one to a
+  project of its own: `demos.list` and `demos.copy` (#610).
+
 ## 1.0.0 — draw the screen, write the Rust, publish the program
 
 The first version meant for real work. Before it was called 1.0, finished programs

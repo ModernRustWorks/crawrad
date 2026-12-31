@@ -180,11 +180,12 @@ impl McpServer {
         if let Some(answer) =
             crawrad_host::templates_tool::run_installed(name, args, app.raiz().as_deref())
         {
-            return self.audited(
-                name,
-                args,
-                crawrad_mcp::templates_tool::result(name, answer),
-            );
+            let answer = crawrad_mcp::templates_tool::result(name, answer);
+            return self.audited(name, args, answer);
+        }
+        let version = env!("CARGO_PKG_VERSION");
+        if let Some(answer) = crawrad_host::demos_tool::run(version, name, args) {
+            return self.audited(name, args, crawrad_mcp::demos_tool::result(name, answer));
         }
         // The tools that only read a part of the view: what each answers and
         // the line it says, audited and answered alike.
@@ -711,10 +712,7 @@ impl McpServer {
         }
         let framework = match crawrad_project::frameworks::resolve_framework(framework) {
             Ok(f) => f,
-            Err(e) => {
-                let refused = (ToolCallResult::error_text("invalid-params", e), "error");
-                return self.audited("project.create", args, refused);
-            }
+            Err(e) => return self.audited("project.create", args, project_tool::no_framework(e)),
         };
         if app.host.any_form_dirty() {
             return self.audited("project.create", args, project_tool::unsaved_work_refusal());

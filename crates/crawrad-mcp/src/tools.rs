@@ -1297,6 +1297,8 @@ pub fn build_tools_list_with_registry(
     list.extend(crate::data_tool::definitions());
     // Custom templates: user-installed cargo-generate templates (#160).
     list.extend(crate::templates_tool::definitions());
+    // The finished programs of crawrad-demos (#610).
+    list.extend(crate::demos_tool::definitions());
     // Android Run: prerequisites, devices, emulator, build/install/launch, and logs (#157).
     list.extend(crate::android_tool::definitions());
     // Flow diagram editing: scenes, transitions, layout positions, and undo/redo (#161).
