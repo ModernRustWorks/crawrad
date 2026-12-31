@@ -279,7 +279,7 @@ fn removing_says_whether_it_was_there_and_leaves_the_tool_table_behind() {
 /// Outside the repository, with a `[workspace]` of its own, so this
 /// workspace does not adopt it.
 fn crate_with_unsafe_code(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("crawrad-lints-{name}"));
+    let dir = std::env::temp_dir().join(format!("crawrad-lints-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("src")).expect("the scratch folder");
     std::fs::write(

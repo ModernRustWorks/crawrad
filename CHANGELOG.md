@@ -72,6 +72,8 @@ showed was fixed here. Five are open source in
 - Templates of your own and a public gallery. Colour schemes for the editor, with a
   light one.
 - A panic's trace shows your frames first.
+- **Cancel** always ends a build or a clone, with every program it started: a child born at
+  that moment could keep it in *Stopping...*.
 
 ### Agents
 
