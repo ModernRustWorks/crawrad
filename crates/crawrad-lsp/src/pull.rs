@@ -30,24 +30,25 @@ use crawrad_note::note;
 #[derive(Debug, Default)]
 pub struct State {
     pushed: HashMap<String, Vec<Value>>,
-    /// The newest answer and the document version it was asked for.
-    pulled: HashMap<String, (i32, Vec<Value>)>,
-    open: HashMap<String, (String, i32)>,
+    /// The newest answer and the number of the question it answers. Not the
+    /// version of the document: opening a file again starts that over, and
+    /// every answer after it would look old.
+    pulled: HashMap<String, (u64, Vec<Value>)>,
+    open: HashMap<String, String>,
 }
 
 impl State {
     #[note("pull-state-asking")]
-    pub fn asking(&mut self, key: &str, uri: &str, version: i32) {
-        self.open
-            .insert(key.to_string(), (uri.to_string(), version));
+    pub fn asking(&mut self, key: &str, uri: &str) {
+        self.open.insert(key.to_string(), uri.to_string());
     }
 
     #[note("pull-state-pulled")]
-    pub fn pulled(&mut self, key: &str, version: i32, items: Vec<Value>) -> bool {
+    pub fn pulled(&mut self, key: &str, asked: u64, items: Vec<Value>) -> bool {
         match self.pulled.get(key) {
-            Some((kept, _)) if *kept > version => false,
+            Some((kept, _)) if *kept > asked => false,
             _ => {
-                self.pulled.insert(key.to_string(), (version, items));
+                self.pulled.insert(key.to_string(), (asked, items));
                 true
             }
         }
@@ -72,9 +73,9 @@ impl State {
     }
 
     #[note("pull-state-open")]
-    pub fn open(&self) -> Vec<(String, String, i32)> {
+    pub fn open(&self) -> Vec<(String, String)> {
         let each = self.open.iter();
-        each.map(|(k, (u, v))| (k.clone(), u.clone(), *v)).collect()
+        each.map(|(k, u)| (k.clone(), u.clone())).collect()
     }
 }
 
@@ -104,16 +105,16 @@ pub struct Pull {
 
 impl Pull {
     #[note("pull-pull-ask")]
-    pub fn ask(self: &Arc<Self>, file: &Path, version: i32) {
+    pub fn ask(self: &Arc<Self>, file: &Path) {
         let (key, uri) = (file_key(file), crate::uri::path_to_uri(file));
-        self.ask_key(key, uri, version);
+        self.ask_key(key, uri);
     }
 
     #[note("pull-pull-ask-all")]
     pub fn ask_all(self: &Arc<Self>) {
         let open = self.state.lock().map(|s| s.open()).unwrap_or_default();
-        for (key, uri, version) in open {
-            self.ask_key(key, uri, version);
+        for (key, uri) in open {
+            self.ask_key(key, uri);
         }
     }
 
@@ -124,12 +125,12 @@ impl Pull {
         }
     }
 
-    fn ask_key(self: &Arc<Self>, key: String, uri: String, version: i32) {
+    fn ask_key(self: &Arc<Self>, key: String, uri: String) {
         if !self.enabled.load(Ordering::SeqCst) {
             return;
         }
         if let Ok(mut s) = self.state.lock() {
-            s.asking(&key, &uri, version);
+            s.asking(&key, &uri);
         }
         let id = self.next_id.fetch_add(1, Ordering::SeqCst);
         let request = serde_json::json!({ "jsonrpc": "2.0", "id": id,
@@ -139,10 +140,7 @@ impl Pull {
             let Some(items) = answer.ok().as_ref().and_then(full_items) else {
                 return;
             };
-            let fresh = me
-                .state
-                .lock()
-                .is_ok_and(|mut s| s.pulled(&key, version, items));
+            let fresh = me.state.lock().is_ok_and(|mut s| s.pulled(&key, id, items));
             if fresh {
                 me.publish(&key, &uri);
             }

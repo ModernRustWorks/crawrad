@@ -82,6 +82,8 @@ showed was fixed here. Five are open source in
   Colour schemes for the editor, with a light one.
 - A panic's trace shows your frames first.
 - Quick Open says the folder of two files of the same name.
+- An error mended in another file leaves the Problems panel, also when the tab was left and
+  opened again.
 - A form, a source or a `Cargo.toml` is written whole or stays as it was, also when the
   disk is full or the computer stops.
 - **Cancel** always ends a build or a clone, with every program it started: a child born at

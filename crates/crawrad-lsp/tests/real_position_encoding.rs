@@ -43,6 +43,13 @@ fn definition(client: &LspClient, file: &Path, from: Position) -> Option<Positio
     }
 }
 
+/// `len` or, from the newer servers, `len(…)`.
+fn is_len(label: &str) -> bool {
+    label.split('(').next() == Some("len")
+}
+
+/// What completes there, asked again while the server indexes: until then only the
+/// templates that fit any expression come.
 fn labels(client: &LspClient, file: &Path, at: Position) -> Vec<String> {
     let started = Instant::now();
     loop {
@@ -56,7 +63,7 @@ fn labels(client: &LspClient, file: &Path, at: Position) -> Vec<String> {
             )
             .map(|(i, _)| i.into_iter().map(|c| c.label).collect())
             .unwrap_or_default();
-        if !items.is_empty() || started.elapsed() > Duration::from_secs(60) {
+        if items.iter().any(|l| is_len(l)) || started.elapsed() > Duration::from_secs(60) {
             return items;
         }
         std::thread::sleep(Duration::from_millis(500));
@@ -96,7 +103,7 @@ fn utf8_is_negotiated_and_every_position_after_an_emoji_lands() {
         p
     };
     let items = labels(&client, &file, after_dot);
-    assert!(items.iter().any(|l| l == "len"), "{items:?}");
+    assert!(items.iter().any(|l| is_len(l)), "{items:?}");
 
     // 4. Incremental edits that add and remove multi-byte text keep the
     //    server's copy equal to ours: F12 still lands after each one.

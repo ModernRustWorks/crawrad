@@ -7,13 +7,13 @@ author:
 created: 
 title: "State::pulled"
 tags: []
-signature: "pub fn pulled (& mut self , key : & str , version : i32 , items : Vec < Value >) -> bool"
+signature: "pub fn pulled (& mut self , key : & str , asked : u64 , items : Vec < Value >) -> bool"
 ---
 
-Records a pulled diagnostic report at `version`, checking if newer.
+Records the answer to question `asked`, unless a newer one is kept.
 
-A `full` answer asked at `version`; `false` when a newer one is
-already kept (answers can cross on the wire).
+A `full` answer; `false` when one asked later is already kept (answers can
+cross on the wire).
 
 # Examples
 
