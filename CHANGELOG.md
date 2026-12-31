@@ -28,6 +28,8 @@ showed was fixed here. Five are open source in
 
 ### Designing
 
+- After a crash the IDE offers back the forms that were not saved, as it does with the code.
+  An agent is told when a form waits to be saved.
 - The designer draws the components as the program does, with one palette for both.
 - Forms inside a panel, forms with no frame, panels and cards with their own border,
   pictures, live drawing on a `PaintBox`, menus edited in place, popup menus.

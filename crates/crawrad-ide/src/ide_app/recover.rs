@@ -1,6 +1,7 @@
-//! Autorecover: every few minutes the unsaved editor files are copied
+//! Autorecover: every few minutes the unsaved files and forms are copied
 //! to the project's `.crawrad/recover`; the rules are [`crawrad_project::recover`].
 
+use crawrad_host::recovery::copies_were;
 use crawrad_project::workspace::read_preferences;
 
 use super::*;
@@ -25,8 +26,9 @@ impl IdeApp {
         }
         let p = read_preferences();
         self.recover_clock = cx.start_timeout(f64::from(p.recover_minutes) * 60.0);
-        let edits = self.host.editor_edits().filter(|_| p.recover_copies);
-        if let Err(e) = self.recover.sync(edits) {
+        let mut edits = self.host.unsaved_texts();
+        edits.retain(|_| p.recover_copies);
+        if let Err(e) = self.recover.copy(&edits) {
             self.status = Some(format!("Recovery copy failed: {e}"));
         }
     }
@@ -34,15 +36,22 @@ impl IdeApp {
     #[note("ide-app-recover-ideapp-answer-recovery")]
     pub(super) fn answer_recovery(&mut self, cx: &mut Cx, files: Vec<PathBuf>, discard: bool) {
         let answered = self.recover.answer(files, discard);
-        let n = answered.len();
-        let kept = self.recover.kept();
-        self.recover_offer.rows.retain(|r| kept.contains(&r.file));
-        for (file, text) in answered.into_iter().filter(|_| !discard) {
-            self.host.set_buffer(file.clone(), text);
-            self.abrir_no_editor(cx, file);
+        let mut said = copies_were(answered.len(), "discarded");
+        if !discard {
+            let back = self.host.recover(answered);
+            said = back.said();
+            self.recover.keep(back.left());
+            for file in back.files {
+                self.abrir_no_editor(cx, file);
+            }
+            if back.forms > 0 {
+                self.reacomodar(cx);
+                self.reabrir_no_canvas(cx);
+                self.show_center(cx, Center::Design);
+            }
         }
-        let done = if discard { "discarded" } else { "recovered" };
-        self.status = Some(format!("{n} recovery copies {done}"));
+        self.recover_offer.retain(self.recover.kept());
+        self.status = Some(said);
         self.redraw_editor_tabs(cx);
         self.draw_recover(cx);
     }

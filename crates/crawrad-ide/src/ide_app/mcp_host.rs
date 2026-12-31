@@ -672,7 +672,8 @@ impl McpServer {
 
     fn tool_form_read(&mut self, host: &HostModel) -> ToolCallResult {
         let center = host.center().as_str();
-        let answer = crawrad_mcp::form_json::form_read_answer(host.doc(), center, host.is_dirty());
+        let answer =
+            crawrad_mcp::form_json::form_read_answer(host.doc(), center, host.has_unsaved_work());
         self.audited(
             "form.read",
             &json!({}),
@@ -686,7 +687,7 @@ impl McpServer {
         let (open, center) = (host.open_file_paths(), host.center().as_str());
         self.record_audit("project.info", &json!({}), "applied");
         let file = host.active_file();
-        project_tool::workspace_info_answer(roots, file, center, host.is_dirty(), &open).0
+        project_tool::workspace_info_answer(roots, file, center, host.has_unsaved_work(), &open).0
     }
 
     fn tool_project_create(
