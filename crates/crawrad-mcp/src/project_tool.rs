@@ -385,7 +385,7 @@ pub fn write_created_file(
     if let Some(parent) = target_path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    std::fs::write(target_path, content)
+    crawrad_os::safe_file::write(target_path, content)
         .map(|()| content.len())
         .map_err(|e| {
             (

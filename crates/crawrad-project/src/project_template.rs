@@ -391,7 +391,7 @@ pub fn create_project_template_with_options(
         )
     })?;
     let manifest = crate::workspace::workspace_manifest(name);
-    std::fs::write(workspace_root.join(crate::workspace::MANIFEST), manifest)
+    crawrad_os::safe_file::write(workspace_root.join(crate::workspace::MANIFEST), manifest)
         .map_err(|e| format!("Failed to write the workspace's Cargo.toml: {e}"))?;
     merge_gitignore(&workspace_root, "/target\n")?;
     let root = workspace_root.join(name);
@@ -626,7 +626,7 @@ fn write_package(
             write_file(folder, "Cargo.toml", toml)?;
             let forms_dir = folder.join("forms");
             let _ = std::fs::create_dir_all(&forms_dir);
-            let _ = std::fs::write(
+            let _ = crawrad_os::safe_file::write(
                 forms_dir.join("main.crawform"),
                 "{\n  \"name\": \"main\",\n  \"components\": []\n}\n",
             );
@@ -851,7 +851,8 @@ fn patch_group_platform(member: &Path) -> Result<(), String> {
         return Ok(());
     }
     group.push_str(&patch);
-    std::fs::write(&root, group).map_err(|e| format!("cannot write the group's Cargo.toml: {e}"))
+    crawrad_os::safe_file::write(&root, group)
+        .map_err(|e| format!("cannot write the group's Cargo.toml: {e}"))
 }
 
 /// What the generated `build.rs` does: the icon into the `.exe` on Windows.
@@ -891,7 +892,8 @@ fn write_app_icon(folder: &Path) -> Result<(), String> {
     let mut toml =
         std::fs::read_to_string(&manifest).map_err(|e| format!("cannot read Cargo.toml: {e}"))?;
     toml.push_str("\n[build-dependencies]\nembed-resource = \"3.0\"\n");
-    std::fs::write(&manifest, toml).map_err(|e| format!("cannot write Cargo.toml: {e}"))
+    crawrad_os::safe_file::write(&manifest, toml)
+        .map_err(|e| format!("cannot write Cargo.toml: {e}"))
 }
 
 #[note("project-template-write-starter-form")]
@@ -1152,7 +1154,8 @@ pub fn category_counts(favourites: usize) -> Vec<String> {
 
 #[note("project-template-write-file")]
 fn write_file(folder: &Path, name: &str, content: impl AsRef<[u8]>) -> Result<(), String> {
-    std::fs::write(folder.join(name), content).map_err(|e| format!("Failed to write {name}: {e}"))
+    crawrad_os::safe_file::write(folder.join(name), content)
+        .map_err(|e| format!("Failed to write {name}: {e}"))
 }
 
 /// Draft state for the New Project dialog.

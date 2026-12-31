@@ -290,7 +290,7 @@ fn write_entries_file(path: &Path, rel_path: &str, entries: &[Entry]) -> std::io
         "entries": entries_val,
     });
     let json_bytes = serde_json::to_vec_pretty(&root_val).map_err(std::io::Error::other)?;
-    std::fs::write(path, json_bytes)
+    crawrad_os::safe_file::write(path, json_bytes)
 }
 
 fn ensure_gitignore(root: &Path) {

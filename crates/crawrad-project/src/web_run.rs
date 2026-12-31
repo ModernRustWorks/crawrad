@@ -350,6 +350,52 @@ pub fn clear_destination(into: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Fills a new folder beside `into` and puts it in its place when all of it is there. A
+/// `fill` that fails, as when the disk is full, leaves the last publish where it was.
+///
+/// # Errors
+///
+/// Those of `fill`, those of [`clear_destination`], and what the disk says.
+pub(crate) fn replace_destination<T>(
+    into: &Path,
+    fill: impl FnOnce(&Path) -> Result<T, String>,
+) -> Result<T, String> {
+    let into: PathBuf = into.components().collect();
+    check_destination(&into)?;
+    let mut fresh = into.as_os_str().to_os_string();
+    fresh.push(".new");
+    let fresh = PathBuf::from(fresh);
+    clear_destination(&fresh)?;
+    let told = |what: &Path, e: std::io::Error| format!("cannot write {}: {e}", what.display());
+    std::fs::create_dir_all(&fresh).map_err(|e| told(&fresh, e))?;
+    // First, so that what is left of a computer that stops is known as ours
+    let filled = std::fs::write(fresh.join(PUBLISH_MARKER), "crawrad publish\n")
+        .map_err(|e| told(&fresh, e))
+        .and_then(|()| fill(&fresh))
+        .and_then(|made| clear_destination(&into).map(|()| made));
+    let done = filled.and_then(|made| {
+        std::fs::create_dir_all(&into).map_err(|e| told(&into, e))?;
+        // The marker first here too
+        let marker = into.join(PUBLISH_MARKER);
+        std::fs::copy(fresh.join(PUBLISH_MARKER), &marker).map_err(|e| told(&marker, e))?;
+        for entry in std::fs::read_dir(&fresh).map_err(|e| told(&fresh, e))? {
+            let from = entry.map_err(|e| told(&fresh, e))?.path();
+            let to = into.join(from.file_name().unwrap_or_default());
+            // One that is being watched does not move, and is copied
+            if std::fs::rename(&from, &to).is_err() {
+                match from.is_dir() {
+                    true => copy_dir_all(&from, &to),
+                    false => std::fs::copy(&from, &to).map(drop),
+                }
+                .map_err(|e| told(&to, e))?;
+            }
+        }
+        Ok(made)
+    });
+    let _ = std::fs::remove_dir_all(&fresh);
+    done
+}
+
 fn each_file(dir: &Path, ask: &mut dyn FnMut(&Path) -> std::io::Result<()>) -> std::io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
@@ -407,22 +453,17 @@ pub fn publish_watched(
 ) -> Result<PathBuf, String> {
     check_destination(into)?;
     let built = build_package_watched(root, package, watch, stopped)?;
-    clear_destination(into)?;
     watch(Step::Stage {
         action: "Publishing",
         what: &format!("{package} to {}", into.display()),
     });
-    copy_dir_all(&built, into).map_err(|e| format!("cannot copy the page: {e}"))?;
-    // The served page watches for a new build; the published one must not,
-    // and this is the only place that knows which is which (#155).
-    std::fs::write(into.join("index.html"), index_html(package, false))
-        .map_err(|e| format!("cannot write index.html: {e}"))?;
-    std::fs::write(
-        into.join(PUBLISH_MARKER),
-        "crawrad web publish
-",
-    )
-    .map_err(|e| format!("cannot mark the folder: {e}"))?;
+    replace_destination(into, |fresh| {
+        copy_dir_all(&built, fresh).map_err(|e| format!("cannot copy the page: {e}"))?;
+        // The served page watches for a new build; the published one must not,
+        // and this is the only place that knows which is which (#155).
+        std::fs::write(fresh.join("index.html"), index_html(package, false))
+            .map_err(|e| format!("cannot write index.html: {e}"))
+    })?;
     Ok(into.to_path_buf())
 }
 

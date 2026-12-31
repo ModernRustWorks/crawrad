@@ -557,7 +557,7 @@ fn a_tie_keeps_the_order_the_findings_came_in() {
 ///
 /// `[workspace]` of its own, so this workspace does not adopt it.
 fn crate_with_an_unused_import(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("crawrad-finding-{name}"));
+    let dir = std::env::temp_dir().join(format!("crawrad-finding-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("src")).expect("the scratch folder");
     std::fs::write(

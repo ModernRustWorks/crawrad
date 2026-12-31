@@ -3,7 +3,7 @@ use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use sqlx::{Column, Row as _, TypeInfo, ValueRef};
 
@@ -69,6 +69,7 @@ impl DriverTrait for Driver {
 
         Ok(Connection {
             inner: Arc::new(tokio::sync::Mutex::new(Some(conn))),
+            undo: Arc::default(),
         })
     }
 }
@@ -76,6 +77,8 @@ impl DriverTrait for Driver {
 /// Active connection handle backed by `sqlx`.
 pub struct Connection {
     inner: Arc<tokio::sync::Mutex<Option<sqlx::SqliteConnection>>>,
+    /// A transaction was let go, and its `ROLLBACK` is still to be sent.
+    undo: Arc<AtomicBool>,
 }
 
 /// Backward-compatible alias for [`Connection`].
@@ -177,7 +180,7 @@ impl Connection {
         V: RowVisitor + Send,
     {
         let prepared = prepare_query(sql, params)?;
-        let mut guard = self.inner.lock().await;
+        let mut guard = self.ready().await?;
         let conn = guard
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -228,10 +231,42 @@ impl Connection {
     }
 }
 
+type Held<'a> = tokio::sync::MutexGuard<'a, Option<sqlx::SqliteConnection>>;
+
+/// Sends the `ROLLBACK` of a transaction that was let go. That there was none open any more
+/// is no error; that the connection is gone is one.
+async fn undo_what_was_let_go(held: &mut Held<'_>, undo: &AtomicBool) -> Result<(), Error> {
+    if undo.load(Ordering::SeqCst)
+        && let Some(conn) = held.as_mut()
+    {
+        let sent = {
+            use sqlx::Executor as _;
+            conn.execute("ROLLBACK TRANSACTION;")
+                .await
+                .map(|_| ())
+                .map_err(map_sqlx_error)
+        };
+        if let Err(why @ Error::ConnectionLost(_)) = sent {
+            return Err(why);
+        }
+        undo.store(false, Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+impl Connection {
+    /// The connection, with nothing left open by who used it before.
+    async fn ready(&self) -> Result<Held<'_>, Error> {
+        let mut held = self.inner.lock().await;
+        undo_what_was_let_go(&mut held, &self.undo).await?;
+        Ok(held)
+    }
+}
+
 impl DriverConnection for Connection {
     async fn execute(&mut self, sql: &str, params: &NamedParams) -> Result<u64, Error> {
         let prepared = prepare_query(sql, params)?;
-        let mut guard = self.inner.lock().await;
+        let mut guard = self.ready().await?;
         let conn = guard
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -280,7 +315,7 @@ impl DriverConnection for Connection {
 
     async fn begin_transaction(&mut self) -> Result<Box<dyn DriverTransaction + '_>, Error> {
         {
-            let mut guard = self.inner.lock().await;
+            let mut guard = self.ready().await?;
             let conn = guard
                 .as_mut()
                 .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -295,6 +330,14 @@ impl DriverConnection for Connection {
             is_active: true,
         });
         Ok(tx)
+    }
+
+    async fn ping(&mut self) -> Result<(), Error> {
+        let mut held = self.ready().await?;
+        let conn = held
+            .as_mut()
+            .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
+        sqlx::Connection::ping(conn).await.map_err(map_sqlx_error)
     }
 
     async fn close(&mut self) -> Result<(), Error> {
@@ -357,6 +400,8 @@ impl DriverTransaction for Transaction<'_> {
                 return Err(Error::TransactionAlreadyClosed);
             }
             self.is_active = false;
+            // Unless the server says that it is done
+            self.conn.undo.store(true, Ordering::SeqCst);
             let mut guard = self.conn.inner.lock().await;
             let conn = guard
                 .as_mut()
@@ -365,6 +410,7 @@ impl DriverTransaction for Transaction<'_> {
             conn.execute("COMMIT TRANSACTION;")
                 .await
                 .map_err(map_sqlx_error)?;
+            self.conn.undo.store(false, Ordering::SeqCst);
             Ok(())
         })
     }
@@ -392,15 +438,16 @@ impl Drop for Transaction<'_> {
     fn drop(&mut self) {
         if self.is_active {
             self.is_active = false;
-            let inner_clone = Arc::clone(&self.conn.inner);
-            tokio::spawn(async move {
-                if let Ok(mut guard) = inner_clone.try_lock()
-                    && let Some(conn) = guard.as_mut()
-                {
-                    use sqlx::Executor as _;
-                    let _ = conn.execute("ROLLBACK TRANSACTION;").await;
-                }
-            });
+            self.conn.undo.store(true, Ordering::SeqCst);
+            // Now, to free what it holds. If there is no time for it, or no runtime, the
+            // next command of this connection sends it first.
+            if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+                let (inner, undo) = (Arc::clone(&self.conn.inner), Arc::clone(&self.conn.undo));
+                runtime.spawn(async move {
+                    let mut held = inner.lock().await;
+                    let _ = undo_what_was_let_go(&mut held, &undo).await;
+                });
+            }
         }
     }
 }

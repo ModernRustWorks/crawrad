@@ -707,6 +707,8 @@ pub mod keychain;
 pub mod process;
 pub mod progress;
 #[cfg(feature = "full")]
+pub mod safe_file;
+#[cfg(feature = "full")]
 pub mod splash_window;
 #[cfg(feature = "full")]
 pub mod tasks;

@@ -89,7 +89,7 @@ pub fn write_file(
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    std::fs::write(path, to_text(entries)).map_err(|e| e.to_string())
+    crawrad_os::safe_file::write(path, to_text(entries)).map_err(|e| e.to_string())
 }
 
 /// Writes the user's templates to `templates_file()`.
