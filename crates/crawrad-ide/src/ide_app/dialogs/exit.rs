@@ -12,7 +12,7 @@ pub(crate) enum AfterSaving {
 impl IdeApp {
     #[note("ide-app-dialogs-exit-ideapp-has-anything-to-save")]
     pub(in super::super) fn has_anything_to_save(&self) -> bool {
-        self.host.is_dirty() || self.host.any_form_dirty()
+        self.host.has_unsaved_work()
     }
 
     #[note("ide-app-dialogs-exit-ideapp-draw-quit")]

@@ -40,6 +40,7 @@ pub mod link_pick;
 pub mod navigation;
 pub mod problems;
 pub mod quick_open;
+pub mod recovery;
 pub mod references;
 pub mod rename;
 pub mod schema_snapshot;
