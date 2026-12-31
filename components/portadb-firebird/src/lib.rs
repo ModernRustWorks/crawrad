@@ -302,6 +302,14 @@ fn failed(error: FbError) -> Error {
     // The numbers Firebird gives its errors.
     const REPEATED: [u32; 2] = [335_544_349, 335_544_665];
     const UNRELATED: [u32; 3] = [335_544_466, 335_544_838, 335_544_839];
+    // The network, in the four ways of losing it, and an attachment that was shut down
+    const HUNG_UP: [u32; 5] = [
+        335_544_648,
+        335_544_721,
+        335_544_726,
+        335_544_727,
+        335_544_856,
+    ];
     match error {
         FbError::Io(error) => Error::ConnectionLost(error.to_string()),
         FbError::Other(message) => Error::QueryError(message),
@@ -309,7 +317,9 @@ fn failed(error: FbError) -> Error {
             msg, diagnostics, ..
         } => {
             let any = |codes: &[u32]| diagnostics.gds_codes.iter().any(|c| codes.contains(c));
-            if any(&REPEATED) {
+            if any(&HUNG_UP) {
+                Error::ConnectionLost(msg)
+            } else if any(&REPEATED) {
                 Error::UniqueViolation {
                     constraint: None,
                     message: msg,

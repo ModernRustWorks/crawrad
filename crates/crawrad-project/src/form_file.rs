@@ -53,7 +53,9 @@ pub fn save(ir: &Document, current: &Path) -> Result<PathBuf, String> {
                 .map_err(|e| e.to_string())?;
         }
     }
-    ir.save(&target).map_err(|e| e.to_string())?;
+    let json = ir.to_json().map_err(|e| e.to_string())?;
+    crawrad_os::safe_file::write(&target, json)
+        .map_err(|e| format!("{}: {e}", target.display()))?;
     Ok(target)
 }
 

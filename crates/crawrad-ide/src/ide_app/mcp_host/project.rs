@@ -63,7 +63,7 @@ impl McpServer {
         if let Some(parent) = target_path.parent() {
             let _ = std::fs::create_dir_all(parent);
         }
-        if let Err(e) = std::fs::write(&target_path, content) {
+        if let Err(e) = crawrad_os::safe_file::write(&target_path, content) {
             self.record_audit(tool, args, "error");
             return ToolCallResult::error_text(
                 "io-error",

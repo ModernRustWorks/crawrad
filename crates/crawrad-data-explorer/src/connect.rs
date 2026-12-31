@@ -305,5 +305,5 @@ pub fn save_saved(project_dir: &Path, list: &[SavedConnection]) -> Result<(), St
         })
         .collect();
     let json = serde_json::to_string_pretty(&sanitized).map_err(|e| e.to_string())?;
-    std::fs::write(path, json).map_err(|e| e.to_string())
+    crawrad_os::safe_file::write(path, json).map_err(|e| e.to_string())
 }

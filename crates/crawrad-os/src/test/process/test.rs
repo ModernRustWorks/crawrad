@@ -394,6 +394,46 @@ fn stream_cancels_and_kills_child_process() {
 }
 
 /// A program that does not exist returns an `Err` starting with "could not run".
+/// How long `script` takes to be cancelled, once `after` its first line.
+fn time_to_cancel(script: &str, after: std::time::Duration) -> std::time::Duration {
+    let began = std::cell::Cell::new(None::<std::time::Instant>);
+    let outcome = stream(
+        &mut portable_shell(script),
+        |_, _| {
+            if began.get().is_none() {
+                began.set(Some(std::time::Instant::now()));
+            }
+        },
+        || began.get().is_some_and(|began| began.elapsed() >= after),
+    )
+    .expect("the shell starts");
+    assert!(outcome.cancelled && !outcome.success);
+    began.get().expect("a line came").elapsed()
+}
+
+/// A child born while the tree was being listed escaped the kill, kept the pipe open, and
+/// Cancel waited for it: a clone stayed in "Stopping..." for ever.
+#[test]
+fn cancel_ends_the_children_that_are_born_meanwhile() {
+    #[cfg(windows)]
+    let script = "echo first & for /L %i in (1,1,300) do @start /b ping -n 40 127.0.0.1";
+    #[cfg(not(windows))]
+    let script = "echo first; for i in $(seq 300); do sleep 40 & done; wait";
+    let took = time_to_cancel(script, std::time::Duration::from_millis(100));
+    assert!(took.as_secs() < 20, "it took {took:?}");
+}
+
+/// What a program leaves running keeps its output open: Cancel must work then too.
+#[test]
+fn cancel_ends_what_a_finished_child_left_running() {
+    #[cfg(windows)]
+    let script = "echo first & start /b ping -n 40 127.0.0.1";
+    #[cfg(not(windows))]
+    let script = "echo first; sleep 40 &";
+    let took = time_to_cancel(script, std::time::Duration::from_secs(1));
+    assert!(took.as_secs() < 20, "it took {took:?}");
+}
+
 #[test]
 fn stream_program_that_does_not_exist_returns_err() {
     let mut cmd = no_console("crawrad-no-such-program-ever-48b2");

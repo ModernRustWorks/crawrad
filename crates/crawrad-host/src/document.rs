@@ -342,7 +342,7 @@ pub fn write_creating_folders(path: &Path, bytes: &[u8]) -> std::io::Result<()> 
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(path, bytes)
+    crawrad_os::safe_file::write(path, bytes)
 }
 
 #[note("document-save-all-status")]

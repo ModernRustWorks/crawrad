@@ -133,7 +133,8 @@ pub fn member_name(root: &Path, member: &Path) -> Result<String, String> {
 fn rewrite(root: &Path, edit: impl FnOnce(&str) -> Result<String, String>) -> Result<(), String> {
     let path = root.join(MANIFEST);
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    std::fs::write(&path, edit(&text)?).map_err(|e| format!("{}: {e}", path.display()))
+    crawrad_os::safe_file::write(&path, edit(&text)?)
+        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 #[note("workspace-edit-add-member")]
