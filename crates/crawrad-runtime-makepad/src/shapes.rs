@@ -91,6 +91,22 @@ live_design! {
             return vec4(self.stroke.rgb * self.stroke.a, self.stroke.a) * whole;
         }
     }
+
+    // A picture made for the very pixels it is drawn on: one sample each
+    pub DrawRaster = {{DrawRaster}} {
+        texture image: texture2d
+        fn pixel(self) -> vec4 {
+            return sample2d(self.image, self.pos);
+        }
+    }
+}
+
+/// The pen of the paths, which come as a picture (see [`crate::raster`]).
+#[derive(Live, LiveHook, LiveRegister)]
+#[repr(C)]
+pub struct DrawRaster {
+    #[deref]
+    pub draw_super: DrawQuad,
 }
 
 #[derive(Live, LiveHook, LiveRegister)]

@@ -317,6 +317,7 @@ impl Widget for CrawradRadioGroup {
                 bold: None,
                 mono: None,
                 picture: None,
+                paths: None,
             },
             rect.pos,
             &commands,

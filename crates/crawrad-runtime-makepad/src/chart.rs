@@ -287,6 +287,7 @@ impl Widget for CrawradChart {
                     bold: Some(&mut self.draw_bold),
                     mono: None,
                     picture: None,
+                    paths: None,
                 },
                 rect.pos,
                 commands,

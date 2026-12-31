@@ -1,3 +1,13 @@
+//! What a PaintBox draws on, and what it drew.
+
+mod path;
+mod raster;
+
+pub use path::{
+    Gradient, GradientShape, LineCap, Path2d, PathDrawing, PathInk, PathLine, PathStep,
+};
+pub use raster::{Raster, RasterBox, rasterize};
+
 /// One thing a PaintBox's `OnPaint` drew, in the order it drew it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PaintCommand {
@@ -60,6 +70,8 @@ pub enum PaintCommand {
         h: f32,
         align: TextAlign,
     },
+    /// A path, filled or as a line; so is a shape filled with a gradient.
+    Path(PathDrawing),
 }
 
 /// One piece of a row, from left to right.
@@ -136,8 +148,12 @@ pub struct Canvas {
     width: f32,
     height: f32,
     fill: [u8; 4],
+    gradient: Option<Gradient>,
     stroke: [u8; 4],
+    stroke_gradient: Option<Gradient>,
     line_width: f32,
+    line_cap: LineCap,
+    line_dash: (Vec<f32>, f32),
     font_size: f32,
     bold: bool,
     mono: bool,
@@ -157,8 +173,12 @@ impl Canvas {
             width,
             height,
             fill: [255, 255, 255, 255],
+            gradient: None,
             stroke: [0, 0, 0, 255],
+            stroke_gradient: None,
             line_width: 1.0,
+            line_cap: LineCap::Round,
+            line_dash: (Vec::new(), 0.0),
             font_size: 12.0,
             bold: false,
             mono: false,
@@ -184,11 +204,24 @@ impl Canvas {
     /// The colour fills and text use.
     pub fn set_fill_style(&mut self, color: impl Into<[u8; 4]>) {
         self.fill = color.into();
+        self.gradient = None;
+    }
+
+    /// The gradient that fills use, until `set_fill_style` says a colour. A text stays in
+    /// the colour there was.
+    pub fn set_fill_gradient(&mut self, gradient: Gradient) {
+        self.gradient = Some(gradient);
     }
 
     /// The colour outlines and lines use.
     pub fn set_stroke_style(&mut self, color: impl Into<[u8; 4]>) {
         self.stroke = color.into();
+        self.stroke_gradient = None;
+    }
+
+    /// The gradient that outlines and lines use, until `set_stroke_style` says a colour.
+    pub fn set_stroke_gradient(&mut self, gradient: Gradient) {
+        self.stroke_gradient = Some(gradient);
     }
 
     /// How much of what is drawn from here on shows, pictures too: 1 is all of it,
@@ -205,6 +238,17 @@ impl Canvas {
     /// How wide outlines and lines are, in points.
     pub fn set_line_width(&mut self, width: f32) {
         self.line_width = width.max(0.0);
+    }
+
+    /// How the lines of `stroke_path` end.
+    pub fn set_line_cap(&mut self, cap: LineCap) {
+        self.line_cap = cap;
+    }
+
+    /// Dashes for `stroke_path`: how long each dash and each space are, one after the
+    /// other, and how far into them the line starts. An empty list is a whole line.
+    pub fn set_line_dash(&mut self, dash: &[f32], offset: f32) {
+        self.line_dash = (dash.to_vec(), offset);
     }
 
     /// The size of the text `fill_text` writes, in points.
@@ -240,6 +284,11 @@ impl Canvas {
 
     /// A filled rectangle with rounded corners.
     pub fn fill_round_rect(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32) {
+        if self.gradient.is_some() {
+            let mut path = Path2d::new();
+            path.round_rect(x, y, w, h, radius);
+            return self.fill_path(&path);
+        }
         let fill = Some(self.faded(self.fill));
         self.commands.push(PaintCommand::Rect {
             x,
@@ -254,6 +303,14 @@ impl Canvas {
 
     /// A rounded rectangle's outline.
     pub fn stroke_round_rect(&mut self, x: f32, y: f32, w: f32, h: f32, radius: f32) {
+        if self.stroke_gradient.is_some() {
+            // The line of a rectangle is inside it
+            let half = self.line_width / 2.0;
+            let mut path = Path2d::new();
+            let (w, h) = (w - self.line_width, h - self.line_width);
+            path.round_rect(x + half, y + half, w, h, radius - half);
+            return self.outline(&path);
+        }
         let stroke = Some((self.faded(self.stroke), self.line_width));
         self.commands.push(PaintCommand::Rect {
             x,
@@ -268,6 +325,11 @@ impl Canvas {
 
     /// A filled circle.
     pub fn fill_circle(&mut self, x: f32, y: f32, r: f32) {
+        if self.gradient.is_some() {
+            let mut path = Path2d::new();
+            path.ellipse(x, y, r, r);
+            return self.fill_path(&path);
+        }
         let fill = Some(self.faded(self.fill));
         self.commands.push(PaintCommand::Circle {
             x,
@@ -280,6 +342,12 @@ impl Canvas {
 
     /// A circle's outline.
     pub fn stroke_circle(&mut self, x: f32, y: f32, r: f32) {
+        if self.stroke_gradient.is_some() {
+            let mut path = Path2d::new();
+            let r = r - self.line_width / 2.0;
+            path.ellipse(x, y, r, r);
+            return self.outline(&path);
+        }
         let stroke = Some((self.faded(self.stroke), self.line_width));
         self.commands.push(PaintCommand::Circle {
             x,
@@ -290,6 +358,58 @@ impl Canvas {
         });
     }
 
+    /// Fills a path with the colour or the gradient there is.
+    pub fn fill_path(&mut self, path: &Path2d) {
+        self.push_path(path, None, false);
+    }
+
+    /// Fills a path, where a part inside another is a hole in it.
+    pub fn fill_path_with_holes(&mut self, path: &Path2d) {
+        self.push_path(path, None, true);
+    }
+
+    /// Draws the line of a path, as wide as `set_line_width` says.
+    pub fn stroke_path(&mut self, path: &Path2d) {
+        let (dash, dash_offset) = self.line_dash.clone();
+        let line = PathLine {
+            width: self.line_width,
+            cap: self.line_cap,
+            dash,
+            dash_offset,
+        };
+        self.push_path(path, Some(line), false);
+    }
+
+    /// The whole line of a shape that has no dashes: a rectangle, a circle, a straight line.
+    fn outline(&mut self, path: &Path2d) {
+        let line = PathLine {
+            width: self.line_width,
+            cap: LineCap::Round,
+            dash: Vec::new(),
+            dash_offset: 0.0,
+        };
+        self.push_path(path, Some(line), false);
+    }
+
+    fn push_path(&mut self, path: &Path2d, line: Option<PathLine>, holes: bool) {
+        let (gradient, color) = if line.is_some() {
+            (&self.stroke_gradient, self.stroke)
+        } else {
+            (&self.gradient, self.fill)
+        };
+        let ink = match gradient {
+            Some(gradient) => PathInk::Gradient(gradient.clone()),
+            None => PathInk::Color(color),
+        };
+        self.commands.push(PaintCommand::Path(PathDrawing {
+            path: path.clone(),
+            ink,
+            alpha: self.alpha,
+            line,
+            holes,
+        }));
+    }
+
     /// Moves the pen without drawing.
     pub fn move_to(&mut self, x: f32, y: f32) {
         self.pen = (x, y);
@@ -298,6 +418,13 @@ impl Canvas {
     /// A line from the pen to `(x, y)`, where the pen then stays.
     pub fn line_to(&mut self, x: f32, y: f32) {
         let (x0, y0) = self.pen;
+        if self.stroke_gradient.is_some() {
+            let mut path = Path2d::new();
+            path.move_to(x0, y0);
+            path.line_to(x, y);
+            self.pen = (x, y);
+            return self.outline(&path);
+        }
         let (color, width) = (self.faded(self.stroke), self.line_width);
         self.commands.push(PaintCommand::Line {
             x0,

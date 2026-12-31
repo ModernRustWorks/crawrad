@@ -1447,7 +1447,17 @@ fn com_o_desenho(fonte: &str) -> String {
         canvas.row_image([0x89, b'P', b'N', b'G'], 16.0, 16.0);
         canvas.row_space(4.0);
         canvas.row_text(\"Row\");
-        canvas.draw_row(0.0, 60.0, 120.0, 20.0);";
+        canvas.draw_row(0.0, 60.0, 120.0, 20.0);
+        let mut leaf = Path2d::new();
+        leaf.move_to(20.0, 30.0);
+        leaf.bezier_curve_to(50.0, 20.0, 50.0, 60.0, 20.0, 70.0);
+        leaf.quadratic_curve_to(0.0, 50.0, 20.0, 30.0);
+        let sky = Gradient::linear(0.0, 30.0, 0.0, 70.0);
+        canvas.set_fill_gradient(sky.stop(0.0, [40, 200, 120, 255]).stop(1.0, [20, 60, 160, 255]));
+        canvas.fill_path(&leaf);
+        canvas.set_line_cap(LineCap::Butt);
+        canvas.set_line_dash(&[4.0, 3.0], 0.0);
+        canvas.stroke_path(&leaf.rotated(0.4, 20.0, 50.0));";
     // the stub is born `_canvas` (an empty body warns about nothing); the
     // body uses it, so it gets its name, as the user would do
     let signature = fonte[i..abre].replacen("_canvas: &mut Canvas", "canvas: &mut Canvas", 1);

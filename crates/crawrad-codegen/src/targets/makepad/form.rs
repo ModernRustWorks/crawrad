@@ -671,9 +671,7 @@ fn form_designer_rs_inner(
     let mut named = crate::events::named_types(reg, &wired_handlers);
     let mut event_types = String::new();
     if named.remove("Canvas") {
-        event_types.push_str(
-            "\npub use crawrad_runtime::painting::{Canvas, PaintCommand, RowPiece, TextAlign};\n",
-        );
+        event_types.push_str(crate::events::CANVAS);
     }
     if !named.is_empty() {
         let named: Vec<&str> = named.into_iter().collect();

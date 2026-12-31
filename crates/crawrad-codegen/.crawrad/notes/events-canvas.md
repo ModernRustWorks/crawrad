@@ -7,14 +7,9 @@ author:
 created: 
 title: "CANVAS"
 tags: []
-signature: "const CANVAS : & str = concat ! (\"\\n\" , include_str ! (\"../../crawrad-runtime/src/painting.rs\"))"
+signature: "pub (crate) const CANVAS : & str = \"\\npub use crawrad_runtime::painting::{Canvas, Gradient, LineCap, PaintCommand, Path2d, RowPiece, TextAlign};\\n\""
 ---
 
-The surface definition of `OnPaint`.
+What a form with an `OnPaint` brings to its code: the types a drawing names.
 
-**The surface of `OnPaint`** (#459): the commands the handler records,
-which each target then draws. Std only, like every payload type.
-
-The text is `crawrad_runtime::painting`. An egui project, which carries no
-CrawRAD crate, gets a copy of it in each form; a Makepad one imports it, so
-every form draws on the same type.
+They come from the runtime, so every form draws on the same type.

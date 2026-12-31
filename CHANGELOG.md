@@ -10,6 +10,9 @@ Notable changes to CrawRAD. Each entry links the issue that tracks it.
   as a chart* in the manual (#603).
 - The designer shows the rows of a Dataset that names a **Table** too, with its filter and
   its order; it only did for one with an SQL (#603).
+- **Shapes of your own on a PaintBox**: `Path2d`, with lines, curves and arcs that are moved,
+  turned and stretched; linear and radial gradients; dashes and the ends of a line. See
+  *Draw your own picture* in the manual (#609).
 
 ## 1.0.0 — draw the screen, write the Rust, publish the program
 

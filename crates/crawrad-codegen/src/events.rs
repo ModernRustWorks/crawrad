@@ -238,7 +238,7 @@ pub const PAYLOAD_TABLE: &[PayloadType] = &[
 ];
 
 #[note("events-canvas")]
-const CANVAS: &str = concat!("\n", include_str!("../../crawrad-runtime/src/painting.rs"));
+pub(crate) const CANVAS: &str = "\npub use crawrad_runtime::painting::{Canvas, Gradient, LineCap, PaintCommand, Path2d, RowPiece, TextAlign};\n";
 
 #[note("events-payload-types")]
 pub fn payload_types(reg: &crawrad_registry::Registry, handlers: &[Handler]) -> String {

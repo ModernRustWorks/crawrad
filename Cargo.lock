@@ -1550,6 +1550,7 @@ dependencies = [
  "datagrid",
  "rfd",
  "thiserror 2.0.21",
+ "tiny-skia",
 ]
 
 [[package]]

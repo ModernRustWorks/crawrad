@@ -20,8 +20,11 @@ use makepad_widgets::*;
 use crate::canvas::DrawPicture;
 use crate::canvas::atlas::PictureAtlas;
 use crate::canvas::brush::prefix_that_fits;
+use crate::raster::{Rasters, paths_together};
 pub use crate::shapes::DrawPaint;
+pub use crate::shapes::DrawRaster;
 use crate::shapes::color;
+use crawrad_runtime::painting::PathDrawing;
 
 live_design! {
     link widgets;
@@ -125,6 +128,8 @@ pub enum Command {
         /// Where they go in it: 0 at its left side, 0.5 in the middle, 1 at the right.
         align: f32,
     },
+    /// A path, filled or as a line.
+    Path(PathDrawing),
 }
 
 /// One piece of a [`Command::Row`], from left to right.
@@ -246,6 +251,8 @@ pub struct Pens<'a> {
     pub mono: Option<&'a mut DrawText>,
     /// Pictures; `None` draws none.
     pub picture: Option<&'a mut DrawPicture>,
+    /// Paths, and where their pictures are kept; `None` draws none.
+    pub paths: Option<(&'a mut DrawRaster, &'a mut Rasters)>,
 }
 
 #[crawrad_note::note("paint-crawradpaintbox")]
@@ -272,6 +279,10 @@ pub struct CrawradPaintBox {
     draw_mono: DrawText,
     #[live]
     draw_picture: DrawPicture,
+    #[live]
+    draw_raster: DrawRaster,
+    #[rust]
+    rasters: Rasters,
     #[rust]
     commands: Vec<Command>,
     /// The fonts of the three pens, regular, bold and monospaced, as Makepad names them.
@@ -325,7 +336,8 @@ impl Widget for CrawradPaintBox {
         }
         // A turtle of its own cuts what is drawn at the sides of the box
         cx.begin_turtle(walk, Layout::default());
-        let origin = cx.turtle().rect().pos;
+        let Rect { pos: origin, size } = cx.turtle().rect();
+        self.rasters.begin(size);
         paint(
             cx,
             Pens {
@@ -334,10 +346,12 @@ impl Widget for CrawradPaintBox {
                 bold: Some(&mut self.draw_bold),
                 mono: Some(&mut self.draw_mono),
                 picture: Some(&mut self.draw_picture),
+                paths: Some((&mut self.draw_raster, &mut self.rasters)),
             },
             origin,
             &self.commands,
         );
+        self.rasters.end();
         cx.end_turtle_with_area(&mut self.area);
         DrawStep::done()
     }
@@ -464,6 +478,14 @@ impl Layers {
         }
     }
 
+    /// As [`Self::enter`], for a picture with a texture nothing else has: it shares its
+    /// draw call with none, and the next picture goes over it.
+    fn enter_alone(&mut self, cx: &mut Cx2d, pen: &DrawVars) {
+        self.opens(Ink::Picture);
+        cx.new_draw_call(pen);
+        self.opened[Ink::Picture as usize] = false;
+    }
+
     /// Writes `text` with `pen`, which is the one for `ink`.
     fn write(&mut self, cx: &mut Cx2d, ink: Ink, pen: &mut DrawText, pos: DVec2, text: &str) {
         if pen.draw_vars.texture_slots[0].is_none() {
@@ -528,6 +550,7 @@ pub fn paint(cx: &mut Cx2d, pens: Pens, origin: DVec2, commands: &[Command]) {
         bold,
         mono,
         picture: mut draw_picture,
+        mut paths,
     } = pens;
     let mut pens = TextPens {
         regular,
@@ -543,8 +566,23 @@ pub fn paint(cx: &mut Cx2d, pens: Pens, origin: DVec2, commands: &[Command]) {
         atlas = std::mem::take(cx.global::<PictureAtlas>());
         load_pictures(cx, pen, &mut atlas, commands);
     }
+    // Paths one after the other are one picture, drawn where the first of them is
+    let mut drawn = 0;
     for (place, command) in commands.iter().enumerate() {
         match command {
+            Command::Path(_) if place < drawn => {}
+            Command::Path(_) => {
+                let together = &commands[place..][..paths_together(&commands[place..])];
+                drawn = place + together.len();
+                let scale = cx.current_dpi_factor();
+                if let Some((pen, rasters)) = paths.as_mut()
+                    && let Some((texture, rect)) = rasters.picture(cx, together, origin, scale)
+                {
+                    pen.draw_vars.set_texture(0, &texture);
+                    layers.enter_alone(cx, &pen.draw_vars);
+                    pen.draw_abs(cx, rect);
+                }
+            }
             Command::Rect { .. }
             | Command::Circle { .. }
             | Command::Line { .. }

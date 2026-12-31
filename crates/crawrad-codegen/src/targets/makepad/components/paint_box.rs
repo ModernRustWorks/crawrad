@@ -140,6 +140,7 @@ pub fn canvas_to_box(call: &str, w: &str, h: &str, path: &str) -> String {
          \x20                   x: *x, y: *y, w: *w, h: *h,\n\
          \x20                   align: match align {{ TextAlign::Left => 0.0, TextAlign::Center => 0.5, TextAlign::Right => 1.0 }},\n\
          \x20               }},\n\
+         \x20               PaintCommand::Path(drawing) => Command::Path(drawing.clone()),\n\
          \x20               PaintCommand::Image {{ bytes, x, y, w, h, alpha }} => Command::Image {{ bytes: bytes.clone(), x: *x, y: *y, w: *w, h: *h, alpha: *alpha }},\n\
          \x20           }}).collect();\n\
          \x20           self.ui.crawrad_paint_box(id!({path})).set_commands(cx, commands);\n\

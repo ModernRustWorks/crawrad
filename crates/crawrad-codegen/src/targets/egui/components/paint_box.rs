@@ -78,6 +78,7 @@ pub fn replay(canvas: &str, rect: &str) -> String {
          \x20           }};\n\
          \x20           let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));\n\
          \x20           let font = |size: f32, mono: bool| if mono {{ egui::FontId::monospace(size) }} else {{ egui::FontId::proportional(size) }};\n\
+         \x20           let mut paths = 0_usize;\n\
          \x20           for c in {canvas}.commands() {{\n\
          \x20               match c {{\n\
          \x20                   PaintCommand::Rect {{ x, y, w, h, radius, fill, stroke }} => {{\n\
@@ -124,6 +125,38 @@ pub fn replay(canvas: &str, rect: &str) -> String {
          \x20                               RowPiece::Space(_) => {{}}\n\
          \x20                           }}\n\
          \x20                           left += wide(p);\n\
+         \x20                       }}\n\
+         \x20                   }}\n\
+         \x20                   PaintCommand::Path(drawing) => {{\n\
+         \x20                       // The picture of a path is kept until the path or its place changes\n\
+         \x20                       let scale = painter.pixels_per_point();\n\
+         \x20                       let corner = {rect}.min * scale;\n\
+         \x20                       let pixel = egui::pos2(corner.x.floor(), corner.y.floor());\n\
+         \x20                       let place = crawrad_runtime::painting::RasterBox {{\n\
+         \x20                           size: ({rect}.width(), {rect}.height()),\n\
+         \x20                           scale,\n\
+         \x20                           corner: (corner.x - pixel.x, corner.y - pixel.y),\n\
+         \x20                       }};\n\
+         \x20                       let key = egui::Id::new((\"crawrad-path\", {rect}.min.x.to_bits(), {rect}.min.y.to_bits(), paths));\n\
+         \x20                       paths += 1;\n\
+         \x20                       type Kept = (crawrad_runtime::painting::PathDrawing, crawrad_runtime::painting::RasterBox, Option<(egui::Rect, egui::TextureHandle)>);\n\
+         \x20                       let kept = ui.ctx().data_mut(|d| d.get_temp::<Kept>(key)).filter(|k| k.0 == *drawing && k.1 == place);\n\
+         \x20                       let shown = match kept {{\n\
+         \x20                           Some(kept) => kept.2,\n\
+         \x20                           None => {{\n\
+         \x20                               let made = crawrad_runtime::painting::rasterize(&[drawing], place).map(|p| {{\n\
+         \x20                                   let from = egui::vec2(p.left as f32, p.top as f32);\n\
+         \x20                                   let at = egui::Rect::from_min_size(egui::Pos2::ZERO + from, egui::vec2(p.width as f32, p.height as f32));\n\
+         \x20                                   let image = egui::ColorImage::from_rgba_premultiplied([p.width, p.height], &p.pixels);\n\
+         \x20                                   (at, ui.ctx().load_texture(\"path\", image, egui::TextureOptions::NEAREST))\n\
+         \x20                               }});\n\
+         \x20                               ui.ctx().data_mut(|d| d.insert_temp::<Kept>(key, (drawing.clone(), place, made.clone())));\n\
+         \x20                               made\n\
+         \x20                           }}\n\
+         \x20                       }};\n\
+         \x20                       if let Some((at, texture)) = shown {{\n\
+         \x20                           let to = egui::Rect::from_min_size(((pixel.to_vec2() + at.min.to_vec2()) / scale).to_pos2(), at.size() / scale);\n\
+         \x20                           painter.image(texture.id(), to, whole, egui::Color32::WHITE);\n\
          \x20                       }}\n\
          \x20                   }}\n\
          \x20                   PaintCommand::Image {{ bytes, x, y, w, h, alpha }} => {{\n\

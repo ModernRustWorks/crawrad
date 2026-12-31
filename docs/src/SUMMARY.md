@@ -17,6 +17,7 @@
   - [Configure the columns of a Grid](how-to/grid-columns.md)
   - [Work with the records of a Dataset](how-to/work-with-a-dataset.md)
   - [Show the rows of a database as a chart](how-to/charts.md)
+  - [Draw your own picture](how-to/draw.md)
   - [Show real rows in the Designer](how-to/design-time-rows.md)
   - [Add an event handler](how-to/event-handler.md)
   - [Copy and paste from your code](how-to/clipboard.md)
