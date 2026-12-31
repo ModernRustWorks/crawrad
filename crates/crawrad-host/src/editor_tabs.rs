@@ -28,6 +28,7 @@
 //! be measured instead of eyeballed.
 
 use crawrad_note::note;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 #[note("editor-tabs-label")]
@@ -294,40 +295,33 @@ impl EditorTabs {
 #[note("editor-tabs-labels-for")]
 pub fn labels_for(paths: &[PathBuf]) -> Vec<Label> {
     let names: Vec<String> = paths.iter().map(|p| file_name_of(p)).collect();
-    let mut out = Vec::with_capacity(paths.len());
-
+    let mut same: HashMap<&str, Vec<usize>> = HashMap::new();
     for (i, name) in names.iter().enumerate() {
-        // Who else is called the same?
-        let group: Vec<usize> = names
-            .iter()
-            .enumerate()
-            .filter(|(j, n)| *j != i && *n == name)
-            .map(|(j, _)| j)
-            .collect();
-        if group.is_empty() {
-            out.push(Label {
-                name: name.clone(),
-                hint: None,
-            });
-            continue;
-        }
-        let deepest = paths.iter().map(|p| parts_of(p).len()).max().unwrap_or(1);
-        let mut hint = None;
-        for k in 1..=deepest {
-            let mine = tail(&paths[i], k);
-            if group.iter().all(|j| tail(&paths[*j], k) != mine) {
-                hint = Some(format!("…/{mine}"));
-                break;
-            }
-        }
-        out.push(Label {
-            name: name.clone(),
-            // No number of folders separated them: the paths are the same.
-            // Saying nothing beats saying a hint that hints at nothing.
-            hint,
-        });
+        same.entry(name).or_default().push(i);
     }
-    out
+    let mut hints: Vec<Option<String>> = vec![None; paths.len()];
+    for mut group in same.into_values().filter(|g| g.len() > 1) {
+        let depth = |i: &usize| parts_of(&paths[*i]).len();
+        let deepest = group.iter().map(depth).max().unwrap_or(1);
+        // Each folder more tells some apart. Those still equal at the end are the same
+        // path: saying nothing beats saying a hint that hints at nothing.
+        let mut k = 1;
+        while k <= deepest && !group.is_empty() {
+            let tails: Vec<String> = group.iter().map(|i| tail(&paths[*i], k)).collect();
+            let mut times: HashMap<&str, usize> = HashMap::new();
+            for t in &tails {
+                *times.entry(t).or_default() += 1;
+            }
+            let alone = |t: &String| times[t.as_str()] == 1;
+            for (i, t) in group.iter().zip(&tails).filter(|(_, t)| alone(t)) {
+                hints[*i] = Some(format!("…/{t}"));
+            }
+            group.retain(|i| hints[*i].is_none());
+            k += 1;
+        }
+    }
+    let label = |(name, hint)| Label { name, hint };
+    names.iter().cloned().zip(hints).map(label).collect()
 }
 
 #[note("editor-tabs-parts-of")]

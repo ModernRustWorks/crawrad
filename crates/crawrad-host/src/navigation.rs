@@ -50,19 +50,12 @@ impl Aids {
         if self.links.is_open() {
             return self.links.labels();
         }
-        let name = |p: &PathBuf| {
-            p.file_name()
-                .unwrap_or(p.as_os_str())
-                .to_string_lossy()
-                .into()
+        let names = crate::editor_tabs::labels_for(files);
+        let row = |(i, name): (usize, &crate::editor_tabs::Label)| {
+            let place = self.choices.places.get(i);
+            place.map_or_else(|| name.one_line(), place_label)
         };
-        let row = |(i, p)| {
-            self.choices
-                .places
-                .get(i)
-                .map_or_else(|| name(p), place_label)
-        };
-        files.iter().enumerate().map(row).collect()
+        names.iter().enumerate().map(row).collect()
     }
 }
 

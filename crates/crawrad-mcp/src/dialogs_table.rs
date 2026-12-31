@@ -4,7 +4,7 @@
 //! fails when
 //! this table and the DSL drift apart.
 
-use super::dialogs::{ControlKind, ControlSpec, DialogSpec};
+use super::dialogs::{ControlKind, ControlSpec, DialogSpec, ListSpec};
 use crawrad_note::note;
 
 const fn one(name: &'static str, kind: ControlKind) -> ControlSpec {
@@ -145,8 +145,6 @@ pub const STANDARD: DialogSpec = DialogSpec {
     root: ["standard_dialog", "dlg"],
     controls: &[
         one("std_title", ControlKind::Label),
-        one("marca", ControlKind::Check),
-        one("nome", ControlKind::Label),
         one("std_ok", ControlKind::Button),
         one("std_cancel", ControlKind::Button),
     ],
@@ -226,10 +224,6 @@ pub const RECOVER: DialogSpec = DialogSpec {
     name: "recover",
     root: ["recover_dialog", "dlg"],
     controls: &[
-        one("marca", ControlKind::Check),
-        one("file", ControlKind::Label),
-        one("copy", ControlKind::Label),
-        one("disk", ControlKind::Label),
         one("rec_recover", ControlKind::Button),
         one("rec_discard", ControlKind::Button),
         one("rec_later", ControlKind::Button),
@@ -533,9 +527,6 @@ pub const TEMPLATES: DialogSpec = DialogSpec {
         one("tpl_btn_duplicate", ControlKind::Button),
         one("tpl_btn_import", ControlKind::Button),
         one("tpl_btn_export", ControlKind::Button),
-        one("sec_label", ControlKind::Label),
-        one("trigger", ControlKind::Label),
-        one("description", ControlKind::Label),
         one("tpl_trigger", ControlKind::Text),
         one("tpl_desc", ControlKind::Text),
         one("tpl_body", ControlKind::Text),
@@ -598,4 +589,164 @@ pub const GENERATED: [DialogSpec; 30] = [
     PERMISSION,
     TEMPLATES,
     SAVE_TEMPLATE,
+];
+
+/// The lists drawn row by row, with what each row has.
+pub const LISTS: &[ListSpec] = &[
+    ListSpec {
+        root: "items_dialog",
+        name: "items_list",
+        controls: &[
+            one("rotulo", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "actions_dialog",
+        name: "cat_list",
+        controls: &[
+            one("rotulo", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "actions_dialog",
+        name: "act_list",
+        controls: &[
+            one("rotulo", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "standard_dialog",
+        name: "std_list",
+        controls: &[
+            one("nome", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+            one("marca", ControlKind::Check),
+        ],
+    },
+    ListSpec {
+        root: "imagelist_dialog",
+        name: "iml_grid",
+        controls: &[
+            one("c0.cel_simbolo", ControlKind::Label),
+            one("c0.cel_indice", ControlKind::Label),
+            one("c0.alvo", ControlKind::Button),
+            one("c1.cel_simbolo", ControlKind::Label),
+            one("c1.cel_indice", ControlKind::Label),
+            one("c1.alvo", ControlKind::Button),
+            one("c2.cel_simbolo", ControlKind::Label),
+            one("c2.cel_indice", ControlKind::Label),
+            one("c2.alvo", ControlKind::Button),
+            one("c3.cel_simbolo", ControlKind::Label),
+            one("c3.cel_indice", ControlKind::Label),
+            one("c3.alvo", ControlKind::Button),
+            one("c4.cel_simbolo", ControlKind::Label),
+            one("c4.cel_indice", ControlKind::Label),
+            one("c4.alvo", ControlKind::Button),
+            one("c5.cel_simbolo", ControlKind::Label),
+            one("c5.cel_indice", ControlKind::Label),
+            one("c5.alvo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "addicon_dialog",
+        name: "add_list",
+        controls: &[
+            one("rotulo", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "recover_dialog",
+        name: "rec_list",
+        controls: &[
+            one("marca", ControlKind::Check),
+            one("file", ControlKind::Label),
+            one("copy", ControlKind::Label),
+            one("disk", ControlKind::Label),
+        ],
+    },
+    ListSpec {
+        root: "options_dialog",
+        name: "opt_tree",
+        controls: &[
+            one("nome", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+            one("rotulo", ControlKind::Label),
+        ],
+    },
+    ListSpec {
+        root: "options_dialog",
+        name: "opt_keymap_list",
+        controls: &[
+            one("key_cmd", ControlKind::Label),
+            one("key_binding", ControlKind::Label),
+        ],
+    },
+    ListSpec {
+        root: "options_dialog",
+        name: "opt_reg_list",
+        controls: &[
+            one("reg_agent_name", ControlKind::Label),
+            one("reg_agent_badge", ControlKind::Label),
+            one("reg_installed_lbl", ControlKind::Label),
+            one("reg_agent_action", ControlKind::Button),
+            one("reg_agent_desc", ControlKind::Label),
+            one("reg_tag_0_lbl", ControlKind::Label),
+            one("reg_tag_1_lbl", ControlKind::Label),
+            one("reg_tag_2_lbl", ControlKind::Label),
+            one("reg_tag_3_lbl", ControlKind::Label),
+            one("reg_agent_repo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "icons_dialog",
+        name: "ic_list",
+        controls: &[
+            one("papel", ControlKind::Label),
+            one("nome", ControlKind::Label),
+        ],
+    },
+    ListSpec {
+        root: "quick_open_dialog",
+        name: "quick_list",
+        controls: &[
+            one("rotulo", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "inherit_form_dialog",
+        name: "inh_list",
+        controls: &[
+            one("name", ControlKind::Label),
+            one("note", ControlKind::Label),
+            one("inherits", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "new_component_dialog",
+        name: "nc_props_list",
+        controls: &[
+            one("nc_pname", ControlKind::Text),
+            one("nc_pty", ControlKind::Text),
+            one("nc_pdefault", ControlKind::Text),
+            one("nc_pcat", ControlKind::Text),
+            one("nc_phint", ControlKind::Text),
+            one("nc_pdel", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "templates_dialog",
+        name: "tpl_list",
+        controls: &[
+            one("sec_label", ControlKind::Label),
+            one("trigger", ControlKind::Label),
+            one("description", ControlKind::Label),
+            one("alvo", ControlKind::Button),
+        ],
+    },
 ];

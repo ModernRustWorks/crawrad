@@ -496,3 +496,32 @@ fn a_button_that_asks_for_a_path_takes_it_with_the_press() {
     let extra = json!({"control": "clone_cancel", "path": "x"});
     assert!(plan("dialog.press", &extra, Some(clone)).unwrap().is_err());
 }
+
+#[test]
+fn what_is_in_a_row_is_pressed_by_its_list_row_and_name() {
+    let recover = crate::dialogs_table::RECOVER;
+    let press = |control: &str| {
+        plan(
+            "dialog.press",
+            &json!({ "control": control }),
+            Some(&recover),
+        )
+        .expect("planned")
+    };
+    let control = "rec_list.12.marca".to_string();
+    assert_eq!(press(&control).ok(), Some(DialogOp::Toggle { control }));
+    // What is only read, what no row has, what is not a row, and a list of another dialog
+    for (wrong, code) in [
+        ("rec_list.0.file", "unsupported-control"),
+        ("rec_list.0.nothing", "unknown-control"),
+        ("rec_list.first.marca", "unknown-control"),
+        ("rec_list.0", "unknown-control"),
+        ("quick_list.0.alvo", "unknown-control"),
+    ] {
+        let (said, why) = refusal_code_and_message(press(wrong).expect_err(wrong));
+        assert_eq!(said, json!(code), "{wrong}");
+        if code == "unknown-control" {
+            assert!(why.contains("rec_list.<row>.marca"), "{why}");
+        }
+    }
+}
