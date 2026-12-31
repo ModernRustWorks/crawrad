@@ -21,5 +21,18 @@ live_design! {
             // `antialias` is 1 over the pixel's diagonal
             return clamp(0.5 - away * Sdf2d::antialias(at) * 1.41421356, 0.0, 1.0);
         }
+
+        // A box of `size` with its outline, `line` wide, inside the edge. An outline
+        // seen through shows the fill, not what is behind the box
+        fn boxed(at: vec2, size: vec2, radius: float, line: float, fill: vec4, edge: vec4) -> vec4 {
+            let paint = Pal::premul(fill);
+            let shape = CrawradCorners::cover(at, size, radius);
+            if line < 0.01 {
+                return paint * shape;
+            }
+            let in_by = vec2(line, line);
+            let inside = CrawradCorners::cover(at - in_by, size - in_by * 2.0, max(radius - line, 0.0));
+            return mix(Pal::premul(edge) + paint * (1.0 - edge.w), paint, inside) * shape;
+        }
     }
 }

@@ -872,3 +872,36 @@ fn the_review_can_be_seen_and_decided_from_outside() {
     );
     assert!(app.any_reviewed_path().is_none());
 }
+
+/// A file that was only proposed leaves nothing: its empty tab was written to disk by the
+/// next Save all.
+#[test]
+fn a_refused_new_file_leaves_no_tab_and_no_empty_file() {
+    let (mut cx, mut app) = create_test_ide_app();
+    let root = create_temp_workspace("reject_new_file");
+    let propose = |app: &mut IdeApp, path: &std::path::Path, was: &str| {
+        app.acp_config.diff_review_mode = DiffReviewMode::WaitForApproval;
+        app.host.set_active_file(Some(path.to_path_buf()));
+        let new = "pub fn view() {}\n".to_string();
+        app.propose_diff_review(
+            path.to_path_buf(),
+            was.to_string(),
+            new,
+            "project.create_file",
+        )
+        .expect("propose");
+    };
+    let new_file = root.join("src").join("view.rs");
+    propose(&mut app, &new_file, "");
+    app.reject_diff_review(&mut cx, &new_file).expect("reject");
+    assert_eq!(app.get_editor_buffer(&new_file), None);
+    assert!(!app.is_editor_dirty());
+    assert!(!new_file.exists());
+
+    // An empty file that was there before stays there
+    let empty = root.join("src").join("empty.rs");
+    fs::write(&empty, "").expect("write");
+    propose(&mut app, &empty, "");
+    app.reject_diff_review(&mut cx, &empty).expect("reject");
+    assert!(empty.exists() && !app.is_editor_dirty());
+}

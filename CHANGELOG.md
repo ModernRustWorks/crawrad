@@ -31,6 +31,8 @@ showed was fixed here. Five are open source in
 - After a crash the IDE offers back the forms that were not saved, as it does with the code.
   An agent is told when a form waits to be saved.
 - The designer draws the components as the program does, with one palette for both.
+- Every box has the same outline, in the designer and in the program: the line of a text
+  field came out a third as strong as the one of a list.
 - Forms inside a panel, forms with no frame, panels and cards with their own border,
   pictures, live drawing on a `PaintBox`, menus edited in place, popup menus.
 - Every boxed field has a floating label. Fonts have faces. Every icon is drawn by
@@ -76,8 +78,8 @@ showed was fixed here. Five are open source in
   variables of programs built with the newest Rust.
 - The `[lints]` table, a Fix on each finding, rules of a team, SARIF analyzers, and
   `crawrad lint` with a baseline for CI.
-- Templates of your own and a public gallery. Colour schemes for the editor, with a
-  light one.
+- Templates of your own and a public gallery, whose list stays when there is no network.
+  Colour schemes for the editor, with a light one.
 - A panic's trace shows your frames first.
 - Quick Open says the folder of two files of the same name.
 - A form, a source or a `Cargo.toml` is written whole or stays as it was, also when the
@@ -93,6 +95,8 @@ showed was fixed here. Five are open source in
   and publishing, and an answer says what the IDE shows.
 - An agent reads and presses the rows of the lists in every dialog: what to recover, the
   files of Quick Open, the pages of the options, templates, images and actions.
+- To an agent, the diagnostics of a build say each error once and where it is; a new file
+  under `src` goes into the project, and one that is refused leaves nothing behind.
 - The chat works with any agent that speaks ACP.
 
 ### Known limits

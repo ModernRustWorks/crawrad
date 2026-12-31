@@ -293,7 +293,7 @@ pub fn emit_dsl(
         // control, which is the leaf.
         "            {name}_vis = <View> {{\n\
          \x20               width: Fit, height: Fit\n\
-         \x20               {name} = <TextInput> {{\n\
+         \x20               {name} = <CrawradTextField> {{\n\
          \x20                   {pos}\n\
          \x20                   width: {w}, height: {h}\n\
          \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: {side:.1}, right: {side:.1} }}\n\

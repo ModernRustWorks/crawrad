@@ -150,22 +150,29 @@ pub fn parse_index(text: &str) -> Result<Vec<GalleryEntry>, String> {
     Ok(entries)
 }
 
-/// Clones `url` into `cache` (removing any previous cache) and parses `cache/index.toml`.
+/// Brings `url` into `cache` and parses its `index.toml`. The cache of before is only
+/// replaced by one that was read: with no network, or with a broken list, it stays.
 pub fn refresh(cache: &Path, url: &str) -> Result<Vec<GalleryEntry>, String> {
-    if cache.exists() {
-        std::fs::remove_dir_all(cache)
-            .map_err(|e| format!("Failed to clear gallery cache '{}': {e}", cache.display()))?;
+    let shown = cache.display();
+    let incoming = cache.with_extension(format!("incoming-{}", std::process::id()));
+    let _guard = TempDirGuard(incoming.clone());
+    if incoming.exists() {
+        std::fs::remove_dir_all(&incoming)
+            .map_err(|e| format!("Failed to clear '{}': {e}", incoming.display()))?;
     }
     if let Some(parent) = cache.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| {
-            format!(
-                "Failed to create gallery cache parent '{}': {e}",
-                parent.display()
-            )
-        })?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create '{}': {e}", parent.display()))?;
     }
-    fetch_git(url, cache)?;
-    read_cached(cache)
+    fetch_git(url, &incoming)?;
+    let entries = read_cached(&incoming)?;
+    if cache.exists() {
+        std::fs::remove_dir_all(cache)
+            .map_err(|e| format!("Failed to clear gallery cache '{shown}': {e}"))?;
+    }
+    std::fs::rename(&incoming, cache)
+        .map_err(|e| format!("Failed to keep the gallery in '{shown}': {e}"))?;
+    Ok(entries)
 }
 
 /// Reads and parses `cache/index.toml` without touching the network.
