@@ -88,7 +88,7 @@ The Saving and Recovering page configures project reopening, pre-build saving, a
 3. Highlight: Toggle **Save editor files before Build or Run** (default: off) to write every modified editor buffer to disk automatically before compiling or running.
 4. Toggle **Save the project desktop on close** (default: on) to preserve docks, splitters, open editor tabs, and caret positions per project.
 5. Select an automated saving strategy from **Auto save editor files:** (`Off`, `After delay (1 s)`, `On focus change`, or `On window change`, default: `Off`). Form design files are excluded from autosave because saving regenerates visual code.
-6. Under **Autorecover**, toggle **Keep recovery copies of unsaved files** (default: on).
+6. Under **Autorecover**, toggle **Keep recovery copies of unsaved files** (default: on). The forms that were not saved are copied too.
 7. Select the autorecovery frequency from the **Every:** dropdown (`1 min`, `5 min`, `10 min`, or `30 min`, default: `10 min`). Copies are kept in `.crawrad/recover`.
 8. Under **Desktop profiles**, view or change the **Active profile:** (`Default`), or click **Save as...** to store the current window arrangement, **Remove** to delete a profile, or **Restore default** to reset layout.
 

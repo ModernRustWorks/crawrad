@@ -288,6 +288,128 @@ fn body_after(text: &str, from: usize) -> Option<String> {
     None
 }
 
+const LIST: &str = " = <PortalList> {";
+
+/// The block with the inside of each list taken out: what a row has is in `LISTS`.
+fn without_lists(block: &str) -> String {
+    let mut out = block.to_string();
+    let mut from = 0;
+    while let Some(at) = out[from..].find(LIST) {
+        let brace = from + at + LIST.len() - 1;
+        let inside = body_after(&out, brace).expect("a list that closes").len();
+        out.replace_range(brace..brace + inside, "{}");
+        from = brace;
+    }
+    out
+}
+
+/// A list of a dialog that is not in the table is a list an agent cannot read: fifteen of
+/// them came out empty, the recovery dialog's among them.
+#[test]
+fn every_list_of_a_dialog_is_in_the_table_and_its_parts_exist() {
+    let shell = concat!(env!("CARGO_MANIFEST_DIR"), "/../crawrad-ide/src/ide_app");
+    let read = |folder: &str| -> String {
+        let files = std::fs::read_dir(format!("{shell}/{folder}")).expect("the shell's DSL");
+        let texts = files.filter_map(|e| std::fs::read_to_string(e.ok()?.path()).ok());
+        texts.collect()
+    };
+    let dialogs = read("dialogs/dsl");
+    let mut drawn: Vec<&str> = dialogs
+        .match_indices(LIST)
+        .map(|(at, _)| {
+            dialogs[..at]
+                .rsplit(char::is_whitespace)
+                .next()
+                .expect("a name")
+        })
+        .collect();
+    let lists = crate::dialogs_table::LISTS;
+    let mut told: Vec<&str> = lists.iter().map(|l| l.name).collect();
+    drawn.sort_unstable();
+    told.sort_unstable();
+    assert_eq!(told, drawn, "run tools/gen_dialog_table.py");
+    let everything = dialogs + &read("theme");
+    for list in lists {
+        assert!(
+            all().iter().any(|d| d.root[0] == list.root),
+            "no dialog {}",
+            list.root
+        );
+        assert!(!list.controls.is_empty(), "{} says nothing", list.name);
+        for part in list.controls.iter().flat_map(|c| c.name.split('.')) {
+            assert!(
+                everything.contains(&format!("{part} = <")),
+                "{}: {part} is not in the DSL",
+                list.name
+            );
+        }
+    }
+}
+
+#[test]
+fn a_row_is_told_by_what_it_shows_and_what_can_be_done_in_it() {
+    let recover = crate::dialogs_table::RECOVER;
+    let shown = |text: &str| ControlState {
+        text: text.into(),
+        rect: [0.0, 0.0, 90.0, 20.0],
+        visible: true,
+        checked: None,
+        items: Vec::new(),
+    };
+    let on_screen = |list: &str| match list {
+        "rec_list" => vec![(3, [1.0, 2.0, 500.0, 20.0])],
+        _ => Vec::new(),
+    };
+    let told = describe(&recover, &[], on_screen, |c| match c.name.as_str() {
+        "rec_list.3.file" => shown("src/main.rs"),
+        "rec_list.3.copy" => shown("10:41"),
+        "rec_list.3.marca" => ControlState {
+            checked: Some(true),
+            ..shown("")
+        },
+        // Made for the row and not drawn in it
+        "rec_list.3.disk" => ControlState {
+            rect: [0.0; 4],
+            ..shown("from before")
+        },
+        _ => ControlState::default(),
+    });
+    assert_eq!(
+        told["rows"],
+        serde_json::json!([{"text": "src/main.rs | 10:41", "rect": [1.0, 2.0, 500.0, 20.0]}])
+    );
+    let controls = told["controls"].as_array().expect("controls");
+    let mark = controls.last().expect("the check box of the row");
+    assert_eq!(mark["name"], "rec_list.3.marca");
+    assert_eq!(mark["text"], "src/main.rs | 10:41");
+    assert_eq!(mark["checked"], true);
+    assert!(controls.iter().all(|c| c["name"] != "rec_list.3.file"));
+}
+
+/// A grid has several in one row: each says its own, not what is beside it.
+#[test]
+fn a_cell_of_a_grid_says_only_its_own() {
+    let images = crate::dialogs_table::IMAGELIST;
+    let told = describe(
+        &images,
+        &[],
+        |_| vec![(0, [0.0, 0.0, 9.0, 9.0])],
+        |c| ControlState {
+            text: match c.name.as_str() {
+                "iml_grid.0.c0.cel_indice" => "0".into(),
+                "iml_grid.0.c1.cel_indice" => "1".into(),
+                _ => String::new(),
+            },
+            rect: [0.0, 0.0, 9.0, 9.0],
+            visible: true,
+            ..ControlState::default()
+        },
+    );
+    let controls = told["controls"].as_array().expect("controls");
+    let cell = controls.iter().find(|c| c["name"] == "iml_grid.0.c1.alvo");
+    assert_eq!(cell.expect("the second cell")["text"], "1");
+}
+
 /// Follows every `<SomeWidget>` in `block` into the crate that defines it.
 fn reach_into_widgets(
     block: &str,
@@ -352,15 +474,16 @@ fn every_generated_dialog_matches_its_dsl() {
         let end = text[start + 1..]
             .find("pub Crawrad")
             .map_or(text.len(), |e| start + 1 + e);
+        let block = without_lists(&text[start..end]);
         let mut want: Vec<(String, ControlKind)> = Vec::new();
-        for (name, ty) in declared(&text[start..end]) {
+        for (name, ty) in declared(&block) {
             if let Some(k) = kind_of(&ty).filter(|_| name != "dlg")
                 && !want.iter().any(|(n, _)| *n == name)
             {
                 want.push((name, k));
             }
         }
-        reach_into_widgets(&text[start..end], &blocks, &mut Vec::new(), &mut want);
+        reach_into_widgets(&block, &blocks, &mut Vec::new(), &mut want);
         let have: Vec<(String, ControlKind)> = spec
             .expanded()
             .into_iter()

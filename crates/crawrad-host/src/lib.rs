@@ -40,6 +40,7 @@ pub mod link_pick;
 pub mod navigation;
 pub mod problems;
 pub mod quick_open;
+pub mod recovery;
 pub mod references;
 pub mod rename;
 pub mod schema_snapshot;
@@ -932,12 +933,17 @@ impl HostModel {
             .map_err(|e| ("io-error", format!("Failed to read file '{shown}': {e}")))
     }
 
-    #[note("hostmodel-open-files-json")]
-    pub fn open_files_json(&self, tabs: &editor_tabs::EditorTabs) -> serde_json::Value {
-        let front = match self.center().is_text() {
+    /// The file in front of the person: the active tab's, or the form being drawn.
+    pub fn front_file<'a>(&'a self, tabs: &'a editor_tabs::EditorTabs) -> Option<&'a Path> {
+        match self.center().is_text() {
             true => tabs.active_file(),
             false => self.active_file(),
-        };
+        }
+    }
+
+    /// Every file open in the IDE, once: the tabs, the form and its code, and what is
+    /// beside.
+    pub fn open_files<'a>(&'a self, tabs: &'a editor_tabs::EditorTabs) -> Vec<&'a Path> {
         let mut open: Vec<&Path> = tabs.files().iter().map(PathBuf::as_path).collect();
         let more = self.editor_buffers.keys().map(PathBuf::as_path);
         open.extend(
@@ -947,7 +953,13 @@ impl HostModel {
         );
         let mut seen = std::collections::BTreeSet::new();
         open.retain(|p| seen.insert(*p));
-        let files: Vec<serde_json::Value> = (open.into_iter())
+        open
+    }
+
+    #[note("hostmodel-open-files-json")]
+    pub fn open_files_json(&self, tabs: &editor_tabs::EditorTabs) -> serde_json::Value {
+        let front = self.front_file(tabs);
+        let files: Vec<serde_json::Value> = (self.open_files(tabs).into_iter())
             .map(|p| {
                 serde_json::json!({
                     "path": p.display().to_string().replace('\\', "/"),

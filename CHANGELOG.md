@@ -40,6 +40,8 @@ showed was fixed here. Five are open source in
 
 ### Designing
 
+- After a crash the IDE offers back the forms that were not saved, as it does with the code.
+  An agent is told when a form waits to be saved.
 - The designer draws the components as the program does, with one palette for both.
 - Forms inside a panel, forms with no frame, panels and cards with their own border,
   pictures, live drawing on a `PaintBox`, menus edited in place, popup menus.
@@ -89,6 +91,7 @@ showed was fixed here. Five are open source in
 - Templates of your own and a public gallery. Colour schemes for the editor, with a
   light one.
 - A panic's trace shows your frames first.
+- Quick Open says the folder of two files of the same name.
 - A form, a source or a `Cargo.toml` is written whole or stays as it was, also when the
   disk is full or the computer stops.
 - **Cancel** always ends a build or a clone, with every program it started: a child born at
@@ -100,6 +103,8 @@ showed was fixed here. Five are open source in
   ([#564](https://github.com/ModernRustWorks/crawrad/issues/564)).
 - The MCP server reaches the designer, the code, the data, the games, source control
   and publishing, and an answer says what the IDE shows.
+- An agent reads and presses the rows of the lists in every dialog: what to recover, the
+  files of Quick Open, the pages of the options, templates, images and actions.
 - The chat works with any agent that speaks ACP.
 
 ### Known limits
