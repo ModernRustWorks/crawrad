@@ -115,15 +115,15 @@ pub fn emit_actions(
     };
     let parent_id = doc.parent_of(&node.id);
     let mut uncheck_siblings = String::new();
-    let mut sibling_locks = String::new();
+    let mut locked = Vec::new();
     for sibling in emitted {
         if sibling.class == "RadioButton"
             && sibling.id != node.id
             && doc.parent_of(&sibling.id) == parent_id
         {
             let sibling_field = identificador(sibling.name())?;
-            sibling_locks.push_str(&format!(
-                "!(self.form.{sibling_field}.checked && self.form.{sibling_field}.readonly) && "
+            locked.push(format!(
+                "self.form.{sibling_field}.checked && self.form.{sibling_field}.readonly"
             ));
             uncheck_siblings.push_str(&format!(
                 "            if self.form.{sibling_field}.checked {{\n\
@@ -134,6 +134,11 @@ pub fn emit_actions(
             ));
         }
     }
+    // One group for them all: a `!( )` for each is `clippy::nonminimal_bool`
+    let sibling_locks = match locked.as_slice() {
+        [] => String::new(),
+        _ => format!("!({}) && ", locked.join(" || ")),
+    };
     // with no OnChange of its own the mark is just set: an `if` that only
     // guards an assignment is `clippy::collapsible_if` when nothing else sits
     // beside it

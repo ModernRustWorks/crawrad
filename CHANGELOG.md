@@ -10,6 +10,8 @@ Notable changes to CrawRAD. Each entry links the issue that tracks it.
   as a chart* in the manual (#603).
 - The designer shows the rows of a Dataset that names a **Table** too, with its filter and
   its order; it only did for one with an SQL (#603).
+- The code of a form with three RadioButtons or more in a group passes clippy with no
+  warning.
 
 ## 1.0.0 — draw the screen, write the Rust, publish the program
 

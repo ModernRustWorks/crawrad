@@ -642,6 +642,15 @@ fn line_mutates_field(trimmed: &str, field: &str, allow_selection_write: bool) -
     false
 }
 
+/// Whether `line` refuses to act while the readonly RadioButton `field` holds the mark.
+fn locks_against(line: &str, field: &str) -> bool {
+    let lock = format!("self.form.{field}.checked && self.form.{field}.readonly");
+    line.split("!(")
+        .skip(1)
+        .filter_map(|group| group.split(')').next())
+        .any(|group| group.split(" || ").any(|part| part == lock))
+}
+
 /// Rule 3 (Action seam & `handle_event` seam):
 /// - Every mutation and every `on_change` / `on_select` / widget-owned `on_click`
 ///   call in `handle_actions` for every readonly control sits inside a
@@ -650,7 +659,7 @@ fn line_mutates_field(trimmed: &str, field: &str, allow_selection_write: bool) -
 ///   `step_date_time_input`) sits inside a guard checking BOTH
 ///   `self.form.<field>.enabled` AND `!self.form.<field>.readonly`.
 /// - Every `RadioButton` sibling in the same parent guards its action on
-///   `!(self.form.<other>.checked && self.form.<other>.readonly)`.
+///   `!(self.form.<other>.checked && self.form.<other>.readonly || ..)`.
 fn check_makepad_action_and_event_guards(
     designer: &str,
     placed: &[PlacedReadonly],
@@ -663,7 +672,6 @@ fn check_makepad_action_and_event_guards(
     for ctrl in placed {
         let f = &ctrl.field;
         let ro_guard = format!("!self.form.{f}.readonly");
-        let sibling_ro_guard = format!("!(self.form.{f}.checked && self.form.{f}.readonly)");
         let mut depth = 0i32;
         let mut guard_depths: Vec<i32> = Vec::new();
         let mut pending_guard = false;
@@ -673,7 +681,7 @@ fn check_makepad_action_and_event_guards(
             if trimmed.starts_with("//") {
                 continue;
             }
-            let has_guard = trimmed.contains(&ro_guard) || trimmed.contains(&sibling_ro_guard);
+            let has_guard = trimmed.contains(&ro_guard) || locks_against(trimmed, f);
             let next_depth = depth + brace_delta(line);
             let inside_guard = !guard_depths.is_empty() || has_guard || pending_guard;
 
@@ -821,16 +829,7 @@ fn check_makepad_action_and_event_guards(
         .collect();
     if radios.len() >= 2 {
         for r in &radios {
-            let other_locks: Vec<String> = radios
-                .iter()
-                .filter(|o| o.field != r.field)
-                .map(|o| {
-                    format!(
-                        "!(self.form.{}.checked && self.form.{}.readonly)",
-                        o.field, o.field
-                    )
-                })
-                .collect();
+            let others = || radios.iter().filter(|o| o.field != r.field);
             let line = handle_actions.lines().find(|l| {
                 l.contains(&format!(
                     "self.ui.radio_button(id!({})).widget_uid()",
@@ -843,11 +842,12 @@ fn check_makepad_action_and_event_guards(
                     r.field
                 )),
                 Some(l) => {
-                    for lock in &other_locks {
-                        if !l.contains(lock) {
+                    for other in others() {
+                        if !locks_against(l, &other.field) {
                             violations.push(format!(
-                                "[handle_actions] RadioButton ({}): missing sibling readonly lock `{lock}`: `{}`",
+                                "[handle_actions] RadioButton ({}): missing sibling readonly lock of {}: `{}`",
                                 r.field,
+                                other.field,
                                 l.trim()
                             ));
                         }
