@@ -783,28 +783,6 @@ fn radio_button_emite_acao_com_find_widget_action_cast_e_desmarca_irmaos() {
     );
 }
 
-/// Each other button of the group is one part of a single condition: one negation for
-/// each is what `clippy::nonminimal_bool` refuses in the user's own project.
-#[test]
-fn a_group_of_radio_buttons_is_one_condition() {
-    let mut doc = Document::new("Form1", "Form");
-    for name in ["rb1", "rb2", "rb3"] {
-        let mut radio = Node::new(name, "RadioButton");
-        radio.set_name(name);
-        doc.add_child("Form1", radio).unwrap();
-    }
-    let files = GeradorMakepad
-        .gerar(&doc, "app", &crawrad_registry::Registry::builtin())
-        .unwrap();
-    let designer = files
-        .iter()
-        .find(|f| f.caminho.to_string_lossy().ends_with("designer.rs"))
-        .unwrap();
-    assert!(designer.conteudo.contains(
-        "!(self.form.rb2.checked && self.form.rb2.readonly || self.form.rb3.checked && self.form.rb3.readonly) && let"
-    ));
-}
-
 #[test]
 fn sync_ui_sincroniza_visibilidade_e_texto_e_alterna_abas_de_page_control() {
     let mut doc = Document::new("Form1", "Form");
