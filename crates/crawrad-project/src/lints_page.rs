@@ -196,7 +196,7 @@ impl LintsPage {
         let (true, Ok(lints)) = (self.changed, &self.lints) else {
             return Ok(false);
         };
-        std::fs::write(&self.manifest, lints.written())
+        crawrad_os::safe_file::write(&self.manifest, lints.written())
             .map_err(|e| format!("Cargo.toml could not be written: {e}"))?;
         Ok(true)
     }

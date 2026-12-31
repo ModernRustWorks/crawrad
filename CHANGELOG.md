@@ -33,6 +33,7 @@ showed was fixed here. Five are open source in
 - **Run** on the web: the page no longer stays blank when the browser sends its request in
   pieces, or with many cookies of this address.
 - The palette, the Object Inspector and the sizes follow the platform chosen.
+- A publish that fails in the middle leaves the last one whole, and the next goes in.
 
 ### Designing
 
@@ -62,6 +63,10 @@ showed was fixed here. Five are open source in
   enumerations; in MySQL, `json`, and a `decimal` of any size.
   An exact decimal can be asked for as `f64`.
 - A query can run in a task of its own, which a web server needs.
+- When the server hangs up or is started again, the program finds it again by itself.
+- What is saved after a transaction that failed is saved: it could go into the one that
+  was never confirmed.
+- A record that was saved, on a line cut before the answer, is not saved twice.
 
 ### Games
 
@@ -81,6 +86,10 @@ showed was fixed here. Five are open source in
 - Templates of your own and a public gallery. Colour schemes for the editor, with a
   light one.
 - A panic's trace shows your frames first.
+- A form, a source or a `Cargo.toml` is written whole or stays as it was, also when the
+  disk is full or the computer stops.
+- **Cancel** always ends a build or a clone, with every program it started: a child born at
+  that moment could keep it in *Stopping...*.
 
 ### Agents
 

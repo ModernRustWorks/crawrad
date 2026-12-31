@@ -745,7 +745,7 @@ pub fn refresh_owned_dependencies(member_dir: &Path) -> Vec<String> {
             }
         };
         let refreshed = refresh_manifest_text(&dir, &text);
-        if refreshed != text && std::fs::write(&manifest, refreshed).is_err() {
+        if refreshed != text && crawrad_os::safe_file::write(&manifest, refreshed).is_err() {
             failed.push(manifest.display().to_string());
         }
     }

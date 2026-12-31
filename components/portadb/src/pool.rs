@@ -145,11 +145,13 @@ impl Pool {
             .map_err(|_| Error::ConnectionLost("pool semaphore closed".to_string()))?;
 
         // 2. Try to pop an idle connection from the queue
-        let mut queue = self.inner.idle_queue.lock().await;
-        while let Some(entry) = queue.pop_front() {
+        loop {
+            let Some(mut entry) = self.inner.idle_queue.lock().await.pop_front() else {
+                break;
+            };
             let now = Instant::now();
-            let is_idle_expired =
-                now.duration_since(entry.last_used) > self.inner.pool_options.idle_timeout;
+            let quiet_for = now.duration_since(entry.last_used);
+            let is_idle_expired = quiet_for > self.inner.pool_options.idle_timeout;
             let is_lifetime_expired = self
                 .inner
                 .pool_options
@@ -158,6 +160,10 @@ impl Pool {
 
             if is_idle_expired || is_lifetime_expired {
                 // Connection expired; discard and continue checking queue
+                continue;
+            }
+            // The server may have been started again meanwhile, or a router let go of it
+            if quiet_for > QUIET && !answers(&mut entry.conn).await {
                 continue;
             }
 
@@ -169,7 +175,6 @@ impl Pool {
                 is_dirty: false,
             });
         }
-        drop(queue);
 
         // 3. No idle connection available; establish a fresh one
         let conn =
@@ -200,6 +205,15 @@ impl Pool {
     pub fn options(&self) -> &PoolOptions {
         &self.inner.pool_options
     }
+}
+
+/// A connection quiet for longer than this is asked whether it is alive before it is used.
+const QUIET: Duration = Duration::from_secs(1);
+/// How long it has to answer.
+const ANSWER: Duration = Duration::from_secs(5);
+
+async fn answers(conn: &mut Connection) -> bool {
+    matches!(tokio::time::timeout(ANSWER, conn.ping()).await, Ok(Ok(())))
 }
 
 /// A smart RAII wrapper around a pooled connection.
@@ -263,6 +277,13 @@ impl Drop for PooledConnection {
 
         if let Some(conn) = self.conn.take() {
             let pool = Arc::clone(&self.pool);
+            if conn.is_lost() {
+                // The ones that wait are most likely as dead: the server is new
+                if let Ok(mut queue) = pool.idle_queue.try_lock() {
+                    queue.clear();
+                }
+                return;
+            }
             let created_at = self.created_at;
             let entry = IdleEntry {
                 conn,

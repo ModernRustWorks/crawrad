@@ -12,9 +12,7 @@ use std::path::{Path, PathBuf};
 use crawrad_os::process::CargoCall;
 
 use crate::background_card::STOPPED;
-use crate::web_run::{
-    PUBLISH_MARKER, Step, check_destination, clear_destination, copy_dir_all, metadata,
-};
+use crate::web_run::{Step, check_destination, copy_dir_all, metadata, replace_destination};
 use crate::workspace::CargoPackage;
 
 /// The folder beside the program where it finds its fonts, as Makepad is told to look.
@@ -111,49 +109,57 @@ pub fn publish(
     if !built(package).is_file() {
         return Err(format!("{package} has no program to publish"));
     }
-    clear_destination(&dist)?;
+    let fill = |dist: &Path| {
+        let folder = dist.join(package);
+        make(&folder)?;
+        // Made again whenever it is asked for: it does not go to the repository
+        write(&dist.join(".gitignore"), "*\n")?;
+        let programs = others.iter().flat_map(|one| one.programs());
+        for one in programs.chain([package]).map(built) {
+            copy(&one, &folder.join(one.file_name().unwrap_or_default()))?;
+        }
+        resources(&about.packages, &folder.join(RESOURCES))?;
+        write(
+            &folder.join(NOTICES),
+            &notices(&about.packages, &about.workspace_root),
+        )?;
+        for one in licences(root).into_iter().chain(licences(member)) {
+            copy(&one, &folder.join(one.file_name().unwrap_or_default()))?;
+        }
 
-    // The path as the system writes it, whatever way the project was opened
-    let folder: PathBuf = dist.join(package).components().collect();
-    make(&folder)?;
-    write(&dist.join(PUBLISH_MARKER), "crawrad desktop publish\n")?;
-    // Made again whenever it is asked for: it does not go to the repository
-    write(&dist.join(".gitignore"), "*\n")?;
-    let programs = others.iter().flat_map(|one| one.programs());
-    for one in programs.chain([package]).map(built) {
-        copy(&one, &folder.join(one.file_name().unwrap_or_default()))?;
-    }
-    resources(&about.packages, &folder.join(RESOURCES))?;
-    write(
-        &folder.join(NOTICES),
-        &notices(&about.packages, &about.workspace_root),
-    )?;
-    for one in licences(root).into_iter().chain(licences(member)) {
-        copy(&one, &folder.join(one.file_name().unwrap_or_default()))?;
-    }
+        for name in &databases {
+            let to = folder.join(name);
+            make(to.parent().unwrap_or(&folder))?;
+            copy(&member.join(name), &to)?;
+        }
 
-    for name in &databases {
-        let to = folder.join(name);
-        make(to.parent().unwrap_or(&folder))?;
-        copy(&member.join(name), &to)?;
-    }
-
-    let icon = member.join("icon.ico");
-    let program = Program {
-        name: package,
-        title: &title,
-        version: &own.version,
-        author: own.authors.first().map_or("", String::as_str),
-        icon: icon.is_file().then_some(&icon),
-        databases: &databases,
+        let icon = member.join("icon.ico");
+        let program = Program {
+            name: package,
+            title: &title,
+            version: &own.version,
+            author: own.authors.first().map_or("", String::as_str),
+            icon: icon.is_file().then_some(&icon),
+            databases: &databases,
+        };
+        let setup = if cfg!(windows) {
+            setup(dist, &program, watch, stopped)?
+        } else {
+            Setup::NotHere
+        };
+        Ok(setup)
     };
-    let setup = if cfg!(windows) {
-        setup(&dist, &program, watch, stopped)?
-    } else {
-        Setup::NotHere
+    let setup = replace_destination(&dist, fill)?;
+    // The path as the system writes it, whatever way the project was opened
+    let dist: PathBuf = dist.components().collect();
+    let moved = |made: PathBuf| dist.join(made.file_name().unwrap_or_default());
+    let setup = match setup {
+        Setup::Made(made) => Setup::Made(moved(made)),
+        Setup::NoInnoSetup(script) => Setup::NoInnoSetup(moved(script)),
+        Setup::NotHere => Setup::NotHere,
     };
     Ok(Published {
-        folder,
+        folder: dist.join(package),
         setup,
         databases,
     })
@@ -167,8 +173,11 @@ pub fn publish(
 fn databases(member: &Path) -> Result<Vec<String>, String> {
     let names = crate::save_template::database_files(member);
     let pending = |name: &&String| {
-        let log = std::fs::metadata(member.join(format!("{name}-wal")));
-        log.is_ok_and(|log| log.len() > 0)
+        // What is being written, in the two ways SQLite has of doing it
+        ["wal", "journal"].iter().any(|log| {
+            let log = std::fs::metadata(member.join(format!("{name}-{log}")));
+            log.is_ok_and(|log| log.len() > 0)
+        })
     };
     match names.iter().find(pending) {
         Some(name) => Err(format!(

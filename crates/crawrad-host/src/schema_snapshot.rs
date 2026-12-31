@@ -45,7 +45,7 @@ pub fn write(member: &Path, probe_answer: &str) -> Result<(PathBuf, usize), Stri
     }
     let snapshot = SchemaSnapshot::from_json(probe_answer)?;
     let path = member.join(SNAPSHOT_FILE);
-    std::fs::write(&path, snapshot.to_json())
+    crawrad_os::safe_file::write(&path, snapshot.to_json())
         .map_err(|e| format!("could not write {}: {e}", path.display()))?;
     Ok((path, snapshot.tables.len()))
 }

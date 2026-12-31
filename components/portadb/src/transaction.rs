@@ -1,3 +1,4 @@
+use crate::connection::noted;
 use crate::driver::DriverTransaction;
 use crate::error::Error;
 use crate::executor::{BoxFuture, Executor};
@@ -9,39 +10,47 @@ use crate::row::Row;
 /// Guarantees automatic rollback on [`Drop`] if neither `commit` nor `rollback` was called.
 pub struct Transaction<'a> {
     pub(crate) inner: Option<Box<dyn DriverTransaction + 'a>>,
+    lost: &'a mut bool,
 }
 
 impl<'a> Transaction<'a> {
     /// Constructs a new transaction handle.
     #[must_use]
-    pub(crate) fn new(driver_tx: Box<dyn DriverTransaction + 'a>) -> Self {
+    pub(crate) fn new(driver_tx: Box<dyn DriverTransaction + 'a>, lost: &'a mut bool) -> Self {
         Self {
             inner: Some(driver_tx),
+            lost,
         }
     }
 
     /// Executes a SQL command within the transaction.
     pub async fn execute(&mut self, sql: &str, params: &NamedParams) -> Result<u64, Error> {
         let tx = self.inner.as_mut().ok_or(Error::TransactionAlreadyClosed)?;
-        tx.execute(sql, params).await
+        let result = tx.execute(sql, params).await;
+        noted(self.lost, result)
     }
 
     /// Queries within the transaction.
     pub async fn query(&mut self, sql: &str, params: &NamedParams) -> Result<Vec<Row>, Error> {
         let tx = self.inner.as_mut().ok_or(Error::TransactionAlreadyClosed)?;
-        tx.query(sql, params).await
+        let result = tx.query(sql, params).await;
+        noted(self.lost, result)
     }
 
     /// Commits the transaction, persisting all changes.
     pub async fn commit(mut self) -> Result<(), Error> {
         let mut tx = self.inner.take().ok_or(Error::TransactionAlreadyClosed)?;
-        tx.commit().await
+        let result = tx.commit().await;
+        drop(tx);
+        noted(self.lost, result)
     }
 
     /// Explicitly rolls back the transaction, discarding all changes.
     pub async fn rollback(mut self) -> Result<(), Error> {
         let mut tx = self.inner.take().ok_or(Error::TransactionAlreadyClosed)?;
-        tx.rollback().await
+        let result = tx.rollback().await;
+        drop(tx);
+        noted(self.lost, result)
     }
 }
 
@@ -51,10 +60,7 @@ impl Executor for Transaction<'_> {
         sql: &'a str,
         params: &'a NamedParams,
     ) -> BoxFuture<'a, Result<u64, Error>> {
-        Box::pin(async move {
-            let tx = self.inner.as_mut().ok_or(Error::TransactionAlreadyClosed)?;
-            tx.execute(sql, params).await
-        })
+        Box::pin(self.execute(sql, params))
     }
 
     fn query<'a>(
@@ -62,10 +68,7 @@ impl Executor for Transaction<'_> {
         sql: &'a str,
         params: &'a NamedParams,
     ) -> BoxFuture<'a, Result<Vec<Row>, Error>> {
-        Box::pin(async move {
-            let tx = self.inner.as_mut().ok_or(Error::TransactionAlreadyClosed)?;
-            tx.query(sql, params).await
-        })
+        Box::pin(self.query(sql, params))
     }
 }
 

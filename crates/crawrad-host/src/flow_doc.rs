@@ -377,7 +377,8 @@ fn write_flow(path: &Path, flow: &Flow) -> Result<(), String> {
         .to_json()
         .map_err(|e| format!("failed to serialize {}: {e}", path.display()))?;
     json.push('\n');
-    std::fs::write(path, json).map_err(|e| format!("failed to write {}: {e}", path.display()))
+    crawrad_os::safe_file::write(path, json)
+        .map_err(|e| format!("failed to write {}: {e}", path.display()))
 }
 
 #[cfg(test)]

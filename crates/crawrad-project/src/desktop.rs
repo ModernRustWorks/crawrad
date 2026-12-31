@@ -150,7 +150,7 @@ impl Desktop {
             && let Some(dir) = new.parent()
             && std::fs::create_dir_all(dir).is_ok()
         {
-            let _ = std::fs::write(&new, text);
+            let _ = crawrad_os::safe_file::write(&new, text);
         }
         let _ = std::fs::remove_file(&old);
         // And the folder that held it, if it held nothing else. A project
@@ -271,7 +271,7 @@ impl Desktop {
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        std::fs::write(file, self.encode())
+        crawrad_os::safe_file::write(file, self.encode())
     }
 }
 
