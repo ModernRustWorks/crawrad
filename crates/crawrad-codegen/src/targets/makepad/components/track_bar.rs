@@ -28,7 +28,7 @@ impl MakepadComponentCodegen for TrackBarCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("TrackBar").expect("TrackBar desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -36,7 +36,7 @@ impl MakepadComponentCodegen for TrackBarCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("TrackBar").expect("TrackBar desc");
         let inits = state::inits_of(node, desc);
         let body = inits
@@ -48,7 +48,7 @@ impl MakepadComponentCodegen for TrackBarCodegen {
     }
 
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("TrackBar").expect("TrackBar desc");
         let fields = state::fields_of(desc);
         if fields.is_empty() {

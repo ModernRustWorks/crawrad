@@ -16,7 +16,7 @@ fn inactive() -> Value {
 fn a_file_lists_the_pushed_then_the_pulled() {
     let mut s = State::default();
     let rustc = json!({ "message": "function `never_called` is never used", "source": "rustc" });
-    s.asking("c:/p/src/main.rs", "file:///C:/p/src/main.rs", 1);
+    s.asking("c:/p/src/main.rs", "file:///C:/p/src/main.rs");
     assert!(s.pulled("c:/p/src/main.rs", 1, vec![inactive()]));
     s.pushed("c:/p/src/main.rs", vec![rustc.clone()]);
     assert_eq!(
@@ -28,13 +28,15 @@ fn a_file_lists_the_pushed_then_the_pulled() {
     assert_eq!(s.merged("c:/p/src/main.rs"), vec![inactive()]);
 }
 
-/// Answers can cross: one asked at an older version does not replace a
-/// newer one.
+/// Answers can cross: one asked before does not replace one asked later.
 #[test]
 fn the_newest_answer_wins() {
     let mut s = State::default();
     assert!(s.pulled("k", 3, vec![inactive()]));
-    assert!(!s.pulled("k", 2, vec![]), "version 2 came late");
+    assert!(
+        !s.pulled("k", 2, vec![]),
+        "the answer to question 2 came late"
+    );
     assert_eq!(s.merged("k"), vec![inactive()]);
     assert!(s.pulled("k", 4, vec![]));
     assert!(s.merged("k").is_empty(), "the item was turned on again");
@@ -43,14 +45,11 @@ fn the_newest_answer_wins() {
 #[test]
 fn a_closed_file_is_not_asked_again() {
     let mut s = State::default();
-    s.asking("a", "file:///a", 1);
-    s.asking("b", "file:///b", 7);
+    s.asking("a", "file:///a");
+    s.asking("b", "file:///b");
     s.pulled("a", 1, vec![inactive()]);
     s.closed("a");
-    assert_eq!(
-        s.open(),
-        vec![("b".to_string(), "file:///b".to_string(), 7)]
-    );
+    assert_eq!(s.open(), vec![("b".to_string(), "file:///b".to_string())]);
     assert!(s.merged("a").is_empty());
 }
 
