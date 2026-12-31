@@ -28,7 +28,7 @@ impl MakepadComponentCodegen for ListViewCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ListView").expect("ListView desc");
         // Like ListBox: TabOrder stays in the Inspector, neither target honours it yet.
         let fields: Vec<_> = state::fields_of(desc).into_iter().collect();
@@ -56,7 +56,7 @@ impl MakepadComponentCodegen for ListViewCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ListView").expect("ListView desc");
         let itens = match node.props.get("items") {
             Some(v) => Item::list_from(v),
@@ -82,7 +82,7 @@ impl MakepadComponentCodegen for ListViewCodegen {
     }
 
     fn emit_sync(&self, doc: &Document, node: &Node, field: &str) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ListView").expect("ListView desc");
         // Like ListBox: TabOrder stays in the Inspector, neither target honours it yet.
         let fields: Vec<_> = state::fields_of(desc).into_iter().collect();
@@ -283,7 +283,7 @@ impl MakepadComponentCodegen for ListColumnCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ListColumn").expect("ListColumn desc");
         let body = state::fields_of(desc)
             .iter()
@@ -294,7 +294,7 @@ impl MakepadComponentCodegen for ListColumnCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ListColumn").expect("ListColumn desc");
         let body = state::inits_of(node, desc)
             .iter()

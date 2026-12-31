@@ -12,7 +12,7 @@ impl MakepadComponentCodegen for FolderDialogCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("FolderDialog").expect("FolderDialog desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -44,7 +44,7 @@ impl FolderDialog {{
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("FolderDialog").expect("FolderDialog desc");
         let inits: Vec<String> = state::inits_of(node, desc)
             .iter()

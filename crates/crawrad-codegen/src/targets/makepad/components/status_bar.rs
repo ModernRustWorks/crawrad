@@ -30,7 +30,7 @@ impl MakepadComponentCodegen for StatusBarCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("StatusBar").expect("StatusBar desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -38,7 +38,7 @@ impl MakepadComponentCodegen for StatusBarCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("StatusBar").expect("StatusBar desc");
         let inits = state::inits_of(node, desc);
         let body = inits
@@ -50,7 +50,7 @@ impl MakepadComponentCodegen for StatusBarCodegen {
     }
 
     fn emit_sync(&self, doc: &Document, node: &Node, field: &str) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("StatusBar").expect("StatusBar desc");
         let fields = state::fields_of(desc);
         let reads = fields
@@ -182,7 +182,7 @@ impl MakepadComponentCodegen for StatusPanelCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("StatusPanel").expect("StatusPanel desc");
         let body = state::fields_of(desc)
             .iter()
@@ -193,7 +193,7 @@ impl MakepadComponentCodegen for StatusPanelCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("StatusPanel").expect("StatusPanel desc");
         let body = state::inits_of(node, desc)
             .iter()

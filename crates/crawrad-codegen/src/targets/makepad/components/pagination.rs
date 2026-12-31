@@ -33,7 +33,7 @@ impl MakepadComponentCodegen for PaginationCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("Pagination").expect("Pagination desc");
         // the tab order is the form's, as for every control here
         let lines: Vec<String> = state::fields_of(desc)
@@ -45,7 +45,7 @@ impl MakepadComponentCodegen for PaginationCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("Pagination").expect("Pagination desc");
         let mut inits: Vec<String> = state::inits_of(node, desc)
             .into_iter()

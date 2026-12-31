@@ -953,6 +953,13 @@ impl Registry {
         r
     }
 
+    /// The components of the house, made once: what only reads them asks here.
+    /// [`Registry::builtin`] makes them all again, for who adds to them.
+    pub fn shared() -> &'static Self {
+        static ONCE: std::sync::LazyLock<Registry> = std::sync::LazyLock::new(Registry::builtin);
+        &ONCE
+    }
+
     pub fn register(&mut self, d: ComponentDesc) {
         self.by_class.insert(d.class, d);
     }

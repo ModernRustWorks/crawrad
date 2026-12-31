@@ -17,7 +17,7 @@ impl MakepadComponentCodegen for TabBarCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("TabBar").expect("TabBar desc");
         let fields = crate::targets::makepad::state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -25,7 +25,7 @@ impl MakepadComponentCodegen for TabBarCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("TabBar").expect("TabBar desc");
         let tabs = extract_tabs(node);
         let tabs_lit = if tabs.is_empty() {
