@@ -29,6 +29,8 @@ showed was fixed here. Five are open source in
 ### Designing
 
 - After a crash the IDE offers back the forms that were not saved, as it does with the code.
+- The report of a crash keeps the first failure, which holds the cause, and not only the one
+  that came right after it.
   An agent is told when a form waits to be saved.
 - The designer draws the components as the program does, with one palette for both.
 - Every box has the same outline, in the designer and in the program: the line of a text
