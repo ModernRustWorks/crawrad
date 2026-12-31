@@ -88,10 +88,16 @@ showed was fixed here. Five are open source in
   Colour schemes for the editor, with a light one.
 - A panic's trace shows your frames first.
 - Quick Open says the folder of two files of the same name.
+- In a project of many forms the IDE answers at once: each time the Explorer was drawn, the
+  code of every form was written again. Saving and generating are four times faster there.
+- An error mended in another file leaves the Problems panel, also when the tab was left and
+  opened again.
 - A form, a source or a `Cargo.toml` is written whole or stays as it was, also when the
   disk is full or the computer stops.
 - **Cancel** always ends a build or a clone, with every program it started: a child born at
   that moment could keep it in *Stopping...*.
+- The IDE no longer stops when the text under the pointer is changed by an agent, or by the
+  file read again, before the pointer's card opens.
 
 ### Agents
 

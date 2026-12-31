@@ -21,7 +21,7 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ProgressBar").expect("ProgressBar desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -43,7 +43,7 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ProgressBar").expect("ProgressBar desc");
         let inits = state::inits_of(node, desc);
         let body = inits
@@ -58,7 +58,7 @@ impl MakepadComponentCodegen for ProgressBarCodegen {
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
         // the fields not drawn yet stay read, as before (written out whole:
         // the state gate reads `self.form.<field>.<prop>`)
-        let reg = crawrad_registry::Registry::builtin();
+        let reg = crawrad_registry::Registry::shared();
         let drawn = ["position", "min", "max", "orientation"];
         let rest: Vec<String> = state::fields_of(reg.get("ProgressBar").expect("ProgressBar desc"))
             .into_iter()

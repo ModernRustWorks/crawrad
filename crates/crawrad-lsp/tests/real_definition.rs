@@ -23,7 +23,8 @@ fn caret(text: &str, line: usize, needle: &str, k: usize) -> (usize, usize) {
     )
 }
 
-/// Asks until rust-analyzer has indexed (an empty answer while it loads).
+/// Asks until rust-analyzer has indexed: while it loads the answer is empty, or that the
+/// content was modified.
 fn ask(
     worker: &DefinitionWorker,
     client: &Arc<LspClient>,
@@ -43,9 +44,12 @@ fn ask(
             std::thread::sleep(Duration::from_millis(50));
         };
         assert_eq!((answer.file.as_path(), answer.version), (file, 1));
-        if !matches!(answer.outcome, Outcome::Nothing)
-            || started.elapsed() > Duration::from_secs(60)
-        {
+        let loading = match &answer.outcome {
+            Outcome::Nothing => true,
+            Outcome::NoAnswer(why) => why.contains("content modified"),
+            Outcome::Found(_) => false,
+        };
+        if !loading || started.elapsed() > Duration::from_secs(60) {
             return answer.outcome;
         }
         std::thread::sleep(Duration::from_millis(500));
