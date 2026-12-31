@@ -525,3 +525,68 @@ fn a_container_paints_its_own_colours_and_outline() {
         assert_eq!(boxes[1].rect.size.x, 194.0, "{class}");
     }
 }
+
+/// The marks of a grid of 400 x 300 whose design-time rows are `rows`.
+fn grid_marks(rows: crawrad_ir::design_rows::GridRows) -> Probe {
+    let mut doc = Document::new("form", "Form");
+    if let Some(form) = doc.node_mut("form") {
+        form.set_rect(Rect::new(0.0, 0.0, 800.0, 600.0));
+    }
+    let grid = Registry::builtin()
+        .instantiate("Grid", "grid1", Rect::new(10.0, 10.0, 400.0, 300.0))
+        .expect("Grid instantiates");
+    doc.add_child("form", grid).expect("grid goes in form");
+    let mut rt = MakepadRuntime::new();
+    rt.open(&doc).expect("open document");
+    rt.set_design_rows(BTreeMap::from([("grid1".to_string(), rows)]));
+    let mut probe = Probe::default();
+    let mut p = Brush::probing(&mut probe, Transformacao::new(0.0, 0.0, 1.0));
+    paint_controls(
+        &mut p,
+        &rt.ctls,
+        &rt.ordem,
+        rt.modo,
+        rt.form_rect,
+        rt.form_font.as_ref(),
+        rt.paper(),
+    );
+    probe
+}
+
+/// The lines of the empty rows went across the words that say why there are none.
+#[test]
+fn no_line_crosses_what_a_grid_says_when_it_could_not_read() {
+    use crawrad_ir::design_rows::{GridRows, Sample};
+    let lines_in = |probe: &Probe, top: f64, bottom: f64| {
+        let within = |y: f64| y > top && y < bottom;
+        let marks = probe.marks().iter();
+        marks
+            .filter(|m| m.layer == Layer::Stroke && within(m.rect.pos.y))
+            .count()
+    };
+    let offline = grid_marks(GridRows::Offline {
+        columns: vec!["name".into()],
+        reason: "database file not found".into(),
+        table: "users".into(),
+    });
+    let words = offline.marks().iter().find(|m| {
+        let text = m.text.as_deref().unwrap_or_default();
+        text.starts_with("No rows at design time")
+    });
+    let words = words.expect("the reason is said").rect;
+    let (top, bottom) = (words.pos.y - 8.0, words.pos.y + words.size.y + 8.0);
+    assert_eq!(lines_in(&offline, top, bottom), 0);
+
+    // A table with no rows still shows where they go
+    let empty = grid_marks(GridRows::Ready {
+        sample: Sample {
+            columns: vec!["name".into()],
+            kinds: vec!["TEXT".into()],
+            rows: Vec::new(),
+            total: 0,
+        },
+        table: "users".into(),
+        file: None,
+    });
+    assert!(lines_in(&empty, top, bottom) > 0);
+}

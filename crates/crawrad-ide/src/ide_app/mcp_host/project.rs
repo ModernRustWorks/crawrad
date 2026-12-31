@@ -19,8 +19,9 @@ impl McpServer {
                 Ok(parsed) => parsed,
                 Err(refused) => return self.audited(tool, args, refused),
             };
+        let (root, member) = (app.project_folder(), app.active_member_folder());
         let target_path =
-            crawrad_mcp::project_tree::resolve(path_str, app.project_folder().as_deref());
+            crawrad_mcp::project_tool::new_file_path(path_str, root.as_deref(), member.as_deref());
         let pending = app.has_pending_diff_review(&target_path);
         if let Some(busy) = self.review_busy(pending, tool, args, path_str) {
             return busy;
@@ -28,10 +29,8 @@ impl McpServer {
         let current_text = app
             .get_editor_buffer(&target_path)
             .unwrap_or_else(|| std::fs::read_to_string(&target_path).unwrap_or_default());
-        let (path, gate) = (
-            target_path.display().to_string(),
-            !self.disable_diff_review_gate,
-        );
+        let path = target_path.display().to_string();
+        let gate = !self.disable_diff_review_gate;
         let mode = app.acp_config.diff_review_mode;
         if gate && mode == DiffReviewMode::WaitForApproval {
             if open_in_editor {
@@ -44,13 +43,8 @@ impl McpServer {
                 let hash = review.predicted_hash.clone();
                 self.session_read_hashes.insert(canonical_key(&path), hash);
             }
-            return self.answer_edit(
-                tool,
-                args,
-                (&path, content),
-                landed,
-                json!({ "path": &path }),
-            );
+            let seen = json!({ "path": &path });
+            return self.answer_edit(tool, args, (&path, content), landed, seen);
         }
         if gate && mode == DiffReviewMode::ShowAndApply {
             let edit = (current_text.clone(), content.to_string());

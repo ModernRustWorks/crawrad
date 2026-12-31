@@ -81,7 +81,11 @@ impl IdeApp {
         path: &std::path::Path,
     ) -> Result<String, String> {
         let original = self.diff_reviews.reject(path)?;
-        if std::fs::read_to_string(path).is_ok_and(|disk| disk == original) {
+        if original.is_empty() && !path.exists() {
+            // The file was only proposed: an empty tab left behind would be written by the
+            // next Save all
+            self.close_gone(cx, &[path.to_path_buf()]);
+        } else if std::fs::read_to_string(path).is_ok_and(|disk| disk == original) {
             self.host.remove_buffer(path);
         } else {
             self.set_editor_buffer(path.to_path_buf(), original.clone());

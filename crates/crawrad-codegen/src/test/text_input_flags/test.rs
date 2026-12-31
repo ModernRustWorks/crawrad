@@ -36,7 +36,9 @@ fn designer(controls: &[Control]) -> String {
 
 /// The DSL block of widget `name` in the generated code.
 fn block<'a>(code: &'a str, name: &str) -> &'a str {
-    let start = code.find(&format!("{name} = <TextInput>")).expect(name);
+    let start = code
+        .find(&format!("{name} = <CrawradTextField>"))
+        .expect(name);
     let end = start + code[start..].find("\n            }").expect("its end");
     &code[start..end]
 }

@@ -219,7 +219,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Overlay, align: {{ x: 1.0, y: 0.0 }}\n\
-             \x20               {name}_edit = <TextInput> {{\n\
+             \x20               {name}_edit = <CrawradTextField> {{\n\
              \x20                   width: Fill, height: {h}\n\
              \x20                   margin: 0.0\n\
              \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: {left:.1}, right: {right:.1} }}\n\

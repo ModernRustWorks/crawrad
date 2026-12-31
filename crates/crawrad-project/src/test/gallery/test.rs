@@ -214,6 +214,45 @@ subfolder = "templates/t1"
     assert_eq!(entries[0].id, "t1");
     assert_eq!(entries[1].id, "t1-git");
 
+    // With no network, or with a list that cannot be read, the one of before stays
+    let gone = file_url(&guard.path().join("no-such-repo"));
+    assert!(refresh(&cache, &gone).is_err());
+    assert_eq!(read_cached(&cache).as_ref(), Ok(&entries));
+    std::fs::write(repo.join("index.toml"), "version = 9\n").unwrap();
+    let broken = [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "commit",
+        "-am",
+        "x",
+    ];
+    let git = Command::new("git").args(broken).current_dir(&repo).output();
+    assert!(git.unwrap().status.success());
+    let why = refresh(&cache, &repo_url).unwrap_err();
+    assert!(why.contains("Unsupported gallery index version"), "{why}");
+    assert_eq!(read_cached(&cache).as_ref(), Ok(&entries));
+    let left = std::fs::read_dir(guard.path()).unwrap().flatten();
+    let names: Vec<_> = left.map(|e| e.file_name()).collect();
+    assert!(
+        names
+            .iter()
+            .all(|n| !n.to_string_lossy().contains("incoming")),
+        "{names:?}"
+    );
+    // The rest installs from the repository as it was
+    let back = Command::new("git")
+        .args(["reset", "--hard", "HEAD~1"])
+        .current_dir(&repo)
+        .output();
+    assert!(back.unwrap().status.success());
+    assert_eq!(
+        refresh(&cache, &repo_url).as_ref(),
+        Ok(&entries),
+        "replaced again"
+    );
+
     let cached = read_cached(&cache).unwrap();
     assert_eq!(cached, entries);
 

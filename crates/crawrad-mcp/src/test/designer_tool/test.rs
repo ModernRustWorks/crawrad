@@ -257,6 +257,16 @@ fn designer_read_tools_return_parseable_json_content_with_documented_fields() {
             text: "Added Button component 'Button2' (rev 0).".to_string()
         }
     );
+    // The name asked for is the one the caller uses from here on
+    let mut f = Fake::with_button();
+    let (named, _) = add_component(&mut f, &json!({ "class": "Button", "name": "btn_save" }));
+    let ToolContent::Text { text } = &named.content[0] else {
+        panic!("text");
+    };
+    assert!(
+        text.starts_with("Added Button component 'btn_save' (id '"),
+        "{text}"
+    );
 }
 
 /// **An add is one step or none (#373).** A key the class lacks is refused

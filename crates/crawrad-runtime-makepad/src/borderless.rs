@@ -99,13 +99,6 @@ live_design! {
             fn pixel(self) -> vec4 {
                 let at = self.pos * self.rect_size;
                 // The theme's radius is the one `Sdf2d::box` doubles
-                let radius = self.border_radius * 2.0;
-                let shape = CrawradCorners::cover(at, self.rect_size, radius);
-                let inside = CrawradCorners::cover(
-                    at - vec2(1.0, 1.0),
-                    self.rect_size - vec2(2.0, 2.0),
-                    radius - 1.0
-                );
                 let fill = self.of_state(
                     self.color, self.color_focus, self.color_hover, self.color_down, self.color_disabled
                 );
@@ -113,9 +106,41 @@ live_design! {
                     self.border_color_1, self.border_color_1_focus, self.border_color_1_hover,
                     self.border_color_1_down, self.border_color_1_disabled
                 );
-                // An outline seen through shows the fill, not what is behind the button
-                let over = Pal::premul(edge) + Pal::premul(fill) * (1.0 - edge.w);
-                return mix(over, Pal::premul(fill), inside) * shape;
+                return CrawradCorners::boxed(at, self.rect_size, self.border_radius * 2.0, 1.0, fill, edge);
+            }
+        }
+    }
+
+    // The box of a form's text field, its outline as firm as the one of a ComboBox and
+    // of a list. Makepad's own fades the line over two pixels, and side by side with
+    // them it came out a third as strong, in the very same colour.
+    pub CrawradTextField = <TextInput> {
+        draw_bg: {
+            fn of_state(self, rest: vec4, empty: vec4, focus: vec4, hover: vec4, down: vec4, off: vec4) -> vec4 {
+                let lit = mix(mix(rest, empty, self.empty), focus, self.focus);
+                return mix(mix(lit, mix(hover, down, self.down), self.hover), off, self.disabled);
+            }
+            fn pixel(self) -> vec4 {
+                let at = self.pos * self.rect_size;
+                let fill = self.of_state(
+                    self.color, self.color_empty, self.color_focus,
+                    self.color_hover, self.color_down, self.color_disabled
+                );
+                let edge = self.of_state(
+                    self.border_color_1, self.border_color_1_empty, self.border_color_1_focus,
+                    self.border_color_1_hover, self.border_color_1_down, self.border_color_1_disabled
+                );
+                return CrawradCorners::boxed(at, self.rect_size, self.border_radius * 2.0, step(0.01, self.border_size), fill, edge);
+            }
+        }
+    }
+
+    // The box of a Memo that scrolls, with the same outline.
+    pub CrawradFieldView = <RoundedView> {
+        draw_bg: {
+            fn pixel(self) -> vec4 {
+                let at = self.pos * self.rect_size;
+                return CrawradCorners::boxed(at, self.rect_size, self.border_radius * 2.0, 1.0, self.color, self.border_color);
             }
         }
     }
