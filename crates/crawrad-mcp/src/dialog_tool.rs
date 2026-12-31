@@ -159,9 +159,13 @@ pub fn plan(
         return refuse("invalid-arguments", said);
     };
 
-    let controls = spec.expanded();
-    let Some(found) = controls.iter().find(|c| c.name == control_name) else {
-        let valid: Vec<&str> = controls.iter().map(|c| c.name.as_str()).collect();
+    let Some(found) = spec.control(control_name) else {
+        let own = spec.expanded().into_iter().map(|c| c.name);
+        let rows = spec.lists().flat_map(|l| {
+            let of_a_row = l.controls.iter().filter(|c| c.kind != ControlKind::Label);
+            of_a_row.map(|c| format!("{}.<row>.{}", l.name, c.name))
+        });
+        let valid: Vec<String> = own.chain(rows).collect();
         let said = format!(
             "Unknown control '{control_name}' in dialog '{}'. Valid controls: {}",
             spec.name,

@@ -40,6 +40,7 @@
 
 use std::process::Command;
 
+use crawrad_runtime_makepad::drive;
 use makepad_widgets::*;
 
 /// Variable that authorizes the probe to run (only the parent process defines it).
@@ -384,10 +385,17 @@ fn sonda_da_casca() {
         items.check_box(id!(item_expanded)).borrow().is_some(),
         "the Items Editor does not have the item's `Expanded` field"
     );
-    assert!(
-        items.portal_list(id!(items_list)).borrow().is_some(),
-        "the Items Editor does not have the tree list"
-    );
+    // The lists an agent reads, by the names of its table; none has a row before it is drawn.
+    for list in crawrad_mcp::dialogs_table::LISTS {
+        let root = app.ui.widget(&[LiveId::from_str(list.root), live_id!(dlg)]);
+        let found = root.portal_list(&[LiveId::from_str(list.name)]);
+        assert!(found.borrow().is_some(), "{} is not on screen", list.name);
+        assert!(drive::rows_on_screen(&cx, &root, list.name).is_empty());
+        let name = list.row(0).next().expect("a part").name;
+        let gone = drive::reach(&root, &name);
+        let pressed = gone.act(&mut cx, drive::press);
+        assert_eq!(pressed, Err("hidden-control"), "{name}");
+    }
     for botao in [
         &id!(items_ok)[..],
         &id!(items_cancel)[..],

@@ -148,7 +148,7 @@ fn a_new_project_takes_its_folder_and_answers_where_it_went() {
 fn project_info_content_contains_all_documented_fields() {
     let root = PathBuf::from("/workspace/demo");
     let active = PathBuf::from("/workspace/demo/src/form_main.crawform");
-    let open = vec![
+    let open = [
         PathBuf::from("/workspace/demo/src/form_main.crawform"),
         PathBuf::from("/workspace/demo/src/form_main.rs"),
     ];
@@ -158,7 +158,7 @@ fn project_info_content_contains_all_documented_fields() {
         Some(active.as_path()),
         "design",
         true,
-        &open,
+        &[&open[0], &open[1]],
     );
     assert_eq!(outcome, "applied");
     assert!(!res.is_error);

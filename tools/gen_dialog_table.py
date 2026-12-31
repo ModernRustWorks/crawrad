@@ -82,6 +82,68 @@ def widget_blocks():
     return blocks
 
 
+def body_at(text, at):
+    """From the `{` at `at` to the brace that closes it, both included."""
+    depth = 0
+    for i in range(at, len(text)):
+        depth += {'{': 1, '}': -1}.get(text[i], 0)
+        if depth == 0:
+            return text[at:i + 1]
+    return text[at:]
+
+
+LIST = re.compile(r'\b([a-z][a-z_0-9]*) = <PortalList> \{')
+
+
+def without_lists(block):
+    """The block with the inside of each list taken out: what a row has is in `LISTS`."""
+    for m in reversed(list(LIST.finditer(block))):
+        inside = body_at(block, m.end() - 1)
+        block = block[:m.end()] + block[m.end() - 1 + len(inside) - 1:]
+    return block
+
+
+def shell_templates():
+    """Every `Name = <Base> {...}` a row can be made of, by name."""
+    found = {}
+    for folder in ('theme', os.path.join('dialogs', 'dsl')):
+        for f in sorted(os.listdir(os.path.join(SHELL, folder))):
+            text = open(os.path.join(SHELL, folder, f), encoding='utf-8').read()
+            for m in re.finditer(r'\n\s*(?:pub )?(Crawrad\w+|\w+Row) = <\w+> \{', text):
+                found.setdefault(m.group(1), body_at(text, m.end() - 1))
+    return found
+
+
+def row_kind_of(ty):
+    """As `kind_of`, with the two that only a row has: its click and a group's name."""
+    if ty.startswith('CrawradListRow'):
+        return 'Button'
+    return 'Label' if ty.endswith('Label') else kind_of(ty.replace('ItemsRow', 'View'))
+
+
+def row_controls(block, templates, prefix, into):
+    """What a row of a list has, going into the templates it is made of."""
+    for name, ty in re.findall(r'(?:\b(\w+) = )?<(\w+)>', block):
+        kind = row_kind_of(ty)
+        if name and kind:
+            if (prefix + name, kind) not in into:
+                into.append((prefix + name, kind))
+        elif ty in templates:
+            row_controls(templates[ty], templates, prefix + (f'{name}.' if name[:1].islower() else ''), into)
+
+
+def lists():
+    """The lists of every dialog, the ones written by hand too."""
+    main = open(os.path.join(SHELL, 'dsl_main.rs'), encoding='utf-8').read()
+    templates = shell_templates()
+    for instance, template in re.findall(r'\b([a-z_]+_dialog) = <(Crawrad[A-Za-z]+Dialog)>', main):
+        block = templates.get(template, '')
+        for m in LIST.finditer(block):
+            controls = []
+            row_controls(body_at(block, m.end() - 1), templates, '', controls)
+            yield instance, m.group(1), controls
+
+
 def named_controls(block, into):
     for name, ty in re.findall(r'\b([a-z][a-z_0-9]*) = <([A-Za-z]+)', block):
         k = kind_of(ty)
@@ -117,6 +179,7 @@ def dialogs():
         if 'dlg = <' not in block:
             continue
         controls = []
+        block = without_lists(block)
         named_controls(block, controls)
         reach_into_widgets(block, controls, blocks)
         yield instance, template, f, controls
@@ -146,7 +209,7 @@ def main():
            '//! fails when',
            '//! this table and the DSL drift apart.',
            '',
-           'use super::dialogs::{ControlKind, ControlSpec, DialogSpec};',
+           'use super::dialogs::{ControlKind, ControlSpec, DialogSpec, ListSpec};',
            'use crawrad_note::note;',
            '',
            'const fn one(name: &\'static str, kind: ControlKind) -> ControlSpec {',
@@ -191,6 +254,19 @@ def main():
     out.append(f'pub const GENERATED: [DialogSpec; {len(names)}] = [')
     for n in names:
         out.append(f'    {n},')
+    out.append('];')
+    out.append('')
+    out.append('/// The lists drawn row by row, with what each row has.')
+    out.append('pub const LISTS: &[ListSpec] = &[')
+    for instance, name, controls in lists():
+        out.append('    ListSpec {')
+        out.append(f'        root: "{instance}",')
+        out.append(f'        name: "{name}",')
+        out.append('        controls: &[')
+        for control, k in controls:
+            out.append(f'            one("{control}", ControlKind::{k}),')
+        out.append('        ],')
+        out.append('    },')
     out.append('];')
     path = os.path.join(ROOT, 'crates', 'crawrad-mcp', 'src', 'dialogs_table.rs')
     open(path, 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')

@@ -8,8 +8,8 @@ use crate::list::CrawradListBoxWidgetRefExt;
 use crawrad_note::note;
 use makepad_widgets::{
     Actions, ButtonAction, CheckBoxAction, CheckBoxWidgetRefExt, Cx, DropDownAction,
-    DropDownWidgetRefExt, HeapLiveIdPath, KeyModifiers, LiveId, LiveValue, Rect, TextInputAction,
-    WidgetActionCxExt, WidgetRef, WidgetUid,
+    DropDownWidgetRefExt, HeapLiveIdPath, KeyModifiers, LiveId, LiveValue, PortalListWidgetRefExt,
+    Rect, TextInputAction, WidgetActionCxExt, WidgetRef, WidgetUid,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -81,6 +81,63 @@ pub fn type_text(
 /// `env_row_3`, so the rows of a list can share the names inside them.
 pub fn path_of(name: &str) -> Vec<LiveId> {
     name.split('.').map(LiveId::from_str).collect()
+}
+
+/// A control named to an agent, found: the widget to look in, and the path from it.
+pub struct Reached {
+    pub root: WidgetRef,
+    pub path: Vec<LiveId>,
+    /// The list and the row it is in: a list only hears what comes from one of its rows.
+    row: Option<(WidgetUid, WidgetUid)>,
+}
+
+/// Finds the control `name` under `root`: `rec_list.0.marca` is the `marca` of the first
+/// row of `rec_list`. A row that is not on the screen reaches nothing.
+pub fn reach(root: &WidgetRef, name: &str) -> Reached {
+    let of_a_row = || {
+        let (list, rest) = name.split_once('.')?;
+        let (at, part) = rest.split_once('.')?;
+        Some((list, at.parse().ok()?, part))
+    };
+    let Some((list, at, part)) = of_a_row() else {
+        return Reached {
+            root: root.clone(),
+            path: path_of(name),
+            row: None,
+        };
+    };
+    let list = root.portal_list(&[LiveId::from_str(list)]);
+    let row = list.get_item(at).map(|(_, row)| row).unwrap_or_default();
+    Reached {
+        path: path_of(part),
+        row: Some((list.widget_uid(), row.widget_uid())),
+        root: row,
+    }
+}
+
+impl Reached {
+    /// Does `act` to it, and what it answers comes from its row when it is in one.
+    pub fn act<R>(&self, cx: &mut Cx, act: impl FnOnce(&mut Cx, &WidgetRef, &[LiveId]) -> R) -> R {
+        match self.row {
+            Some((list, row)) => {
+                cx.group_widget_actions(list, row, |cx| act(cx, &self.root, &self.path))
+            }
+            None => act(cx, &self.root, &self.path),
+        }
+    }
+}
+
+/// The rows of the list `name` that are on the screen: the place of each, and its rect.
+pub fn rows_on_screen(cx: &Cx, root: &WidgetRef, name: &str) -> Vec<(usize, Rect)> {
+    let list = root.portal_list(&[LiveId::from_str(name)]);
+    let first = list.first_id();
+    let on_screen = |at| {
+        let rect = list.get_item(at)?.1.area().rect(cx);
+        (rect.size.y > 0.0).then_some((at, rect))
+    };
+    (first..=first + list.visible_items())
+        .filter_map(on_screen)
+        .collect()
 }
 
 #[note("drive-click-card")]
