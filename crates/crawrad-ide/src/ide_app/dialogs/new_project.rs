@@ -99,19 +99,19 @@ impl IdeApp {
     ) -> crawrad_mcp::run_tool::Answer {
         use crawrad_mcp::dialog_tool::DialogOp;
         let root = self.ui.widget(&spec.root.map(LiveId::from_str));
-        let path = drive::path_of(op.control());
-        let driven = match op {
-            DialogOp::Press { .. } => drive::press(cx, &root, &path),
-            DialogOp::Toggle { .. } => drive::toggle(cx, &root, &path),
-            DialogOp::SetText { value, .. } => drive::type_text(cx, &root, &path, value),
-            DialogOp::SetChecked { value, .. } => drive::set_checked(cx, &root, &path, *value),
-            DialogOp::Click { .. } => drive::click_card(cx, &root, &path),
+        let found = drive::reach(&root, op.control());
+        let driven = found.act(cx, |cx, root, path| match op {
+            DialogOp::Press { .. } => drive::press(cx, root, path),
+            DialogOp::Toggle { .. } => drive::toggle(cx, root, path),
+            DialogOp::SetText { value, .. } => drive::type_text(cx, root, path, value),
+            DialogOp::SetChecked { value, .. } => drive::set_checked(cx, root, path, *value),
+            DialogOp::Click { .. } => drive::click_card(cx, root, path),
             // A house combo finds the item in itself; `drive` picks in
             // Makepad's. Taking it in the control is not enough: a
             // reader's click reaches what it changes through the body's
             // action, and an agent's call does not.
             DialogOp::Pick { label, .. } => {
-                let combo = root.combo_view(&path);
+                let combo = root.combo_view(path);
                 let list = makepad_code_editor::model_effort_view::place_of_combo(path[0]);
                 match (combo.place_of(label), list) {
                     (Some(at), Some(list)) => {
@@ -124,10 +124,10 @@ impl IdeApp {
                         Ok(())
                     }
                     (None, _) if !combo.items().is_empty() => Err("unknown-item"),
-                    (None, _) => drive::pick(cx, &root, &path, label),
+                    (None, _) => drive::pick(cx, root, path, label),
                 }
             }
-        };
+        });
         self.sincronizar(cx);
         crawrad_mcp::dialog_tool::done(op, spec.name, driven)
     }
@@ -152,14 +152,8 @@ impl IdeApp {
         let fw = drive::list_rows(cx, &root, "np_fw_list");
         // New Project's categories, always on screen
         let cats = (spec.name == "new_project").then(|| drive::list_rows(cx, &root, "np_cat_list"));
-        // the Options page tree, or New Project's palette ListBox if on screen
+        // New Project's palette ListBox if on screen
         let listed = spec.name == "new_project" && root.view(id!(np_fw_section)).visible();
-        // resolved now: a rect read while drawing is not final yet
-        let own = (spec.name == crawrad_mcp::dialogs::OPTIONS.name).then(|| {
-            let rows = self.dialog_rows.iter();
-            rows.map(|(t, a)| (t.clone(), a.rect(cx)))
-                .collect::<Vec<_>>()
-        });
         // the Build dialog's palette Chips: each chip, then its `×` as "× <name>"
         let chips = (spec.name == "build").then(|| {
             root.widget(id!(bld_chips))
@@ -175,17 +169,20 @@ impl IdeApp {
         let chips = chips.unwrap_or_default().into_iter().flat_map(|(t, c, x)| {
             std::iter::once((t.clone(), c)).chain(x.map(|x| (format!("× {t}"), x)))
         });
-        let rows: Vec<_> = own
+        let rows: Vec<_> = cats
             .unwrap_or_default()
             .into_iter()
-            .chain(cats.unwrap_or_default())
             .chain(fw.into_iter().filter(|_| listed))
             .chain(targets.unwrap_or_default())
             .chain(chips)
             .map(|(t, r)| (t, xywh(r)))
             .collect();
-        crawrad_mcp::dialogs::describe(&spec, &rows, |c| {
-            let id = drive::path_of(&c.name);
+        let drawn = |list: &str| {
+            let rows = drive::rows_on_screen(cx, &root, list).into_iter();
+            rows.map(|(at, r)| (at, xywh(r))).collect()
+        };
+        crawrad_mcp::dialogs::describe(&spec, &rows, drawn, |c| {
+            let drive::Reached { root, path: id, .. } = drive::reach(&root, &c.name);
             let w = root.widget(&id);
             let r = w.area().rect(cx);
             let label = c

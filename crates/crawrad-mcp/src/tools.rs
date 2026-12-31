@@ -108,7 +108,7 @@ pub fn build_tools_list_with_registry(
     // 5. Project workspace info tool
     list.push(ToolDefinition {
         name: "project.info".to_string(),
-        description: "Get current project workspace root path, active file, open editor buffers, center view, and dirty status".to_string(),
+        description: "Get current project workspace root path, the file of the active tab, the files of the open tabs (`open_buffers`), center view, and whether something waits to be saved".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}
@@ -602,7 +602,7 @@ pub fn build_tools_list_with_registry(
 
     list.push(ToolDefinition {
         name: "view.get_dialog".to_string(),
-        description: "[Operation: Read] The open dialog (`open`: its name — `new_project`, `build`, `options`, `items`, `lines`, `rename`, `actions`, `imagelist`, `quick_open`, `quit`… — or null when none) and every control in it as drawn: `name`, `kind` (button, check, text, label, row), `text`, `checked` for a check box, `visible` and its `rect` [x, y, w, h] in window pixels, to click or type in for real; `rows`: a list drawn row by row (the Options page tree), each row's `text` and `rect`. `visible` is the control's own flag: one in a scrolled list may lie outside the list's viewport, so scroll it into view first. Does not change the view".to_string(),
+        description: "[Operation: Read] The open dialog (`open`: its name — `new_project`, `build`, `options`, `items`, `lines`, `rename`, `actions`, `imagelist`, `quick_open`, `quit`… — or null when none) and every control in it as drawn: `name`, `kind` (button, check, text, label, row), `text`, `checked` for a check box, `visible` and its `rect` [x, y, w, h] in window pixels, to click or type in for real; `rows`: the lists drawn row by row, each row's `text` and `rect` (only the rows on screen); what can be pressed or typed in a row is in `controls`, named by list, row and part, as `quick_list.0.alvo`. `visible` is the control's own flag: one in a scrolled list may lie outside the list's viewport, so scroll it into view first. Does not change the view".to_string(),
         input_schema: json!({
             "type": "object",
             "properties": {}

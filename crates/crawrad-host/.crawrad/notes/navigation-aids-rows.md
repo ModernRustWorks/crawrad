@@ -13,7 +13,8 @@ signature: "pub fn rows (& self , files : & [PathBuf]) -> Vec < String >"
 Returns display labels for Quick Open rows based on available choices.
 
 The rows of Quick Open: Link item…'s items, the definitions (one
-per file of `files`), or the files' names.
+per file of `files`), or the files' names, with the folder that tells apart
+two of the same name.
 
 # Examples
 
@@ -22,6 +23,6 @@ use crawrad_host::navigation::Aids;
 use std::path::PathBuf;
 
 let aids = Aids::default();
-let files = vec![PathBuf::from("src/lib.rs")];
-assert_eq!(aids.rows(&files), vec!["lib.rs".to_string()]);
+let files = ["src/main.rs", "one/Cargo.toml", "two/Cargo.toml"].map(PathBuf::from);
+assert_eq!(aids.rows(&files), ["main.rs", "Cargo.toml  …/one", "Cargo.toml  …/two"]);
 ```

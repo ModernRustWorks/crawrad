@@ -161,6 +161,7 @@ impl IdeApp {
     #[note("ide-app-dialogs-quick-open-ideapp-close-quick-open")]
     fn close_quick_open(&mut self, cx: &mut Cx) {
         self.quick_open_aberto = false;
+        self.quick_open_filtrados.clear(); // the rows are made at each drawing
         self.refresh(cx);
     }
 

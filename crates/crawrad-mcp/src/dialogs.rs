@@ -101,6 +101,47 @@ impl DialogSpec {
     }
 }
 
+/// A list drawn row by row in a dialog, and what each row has. A control of a row is named
+/// by the list, the place of the row and its own name: `rec_list.0.marca`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ListSpec {
+    /// The dialog it is in, by the first name of its root.
+    pub root: &'static str,
+    pub name: &'static str,
+    pub controls: &'static [ControlSpec],
+}
+
+impl ListSpec {
+    /// The controls of the row at `at`.
+    pub fn row(&self, at: usize) -> impl Iterator<Item = Control> {
+        let named = move |c: &ControlSpec| Control {
+            name: format!("{}.{at}.{}", self.name, c.name),
+            kind: c.kind,
+            text_of: None,
+        };
+        self.controls.iter().map(named)
+    }
+}
+
+impl DialogSpec {
+    /// The lists of this dialog.
+    pub fn lists(&self) -> impl Iterator<Item = &'static ListSpec> {
+        let lists = crate::dialogs_table::LISTS.iter();
+        lists.filter(|l| l.root == self.root[0])
+    }
+
+    /// The control an agent calls `name`: one of the dialog, or of a row of its lists.
+    pub fn control(&self, name: &str) -> Option<Control> {
+        let own = self.expanded().into_iter().find(|c| c.name == name);
+        own.or_else(|| {
+            let (list, rest) = name.split_once('.')?;
+            let at = rest.split_once('.')?.0.parse().ok()?;
+            let list = self.lists().find(|l| l.name == list)?;
+            list.row(at).find(|c| c.name == name)
+        })
+    }
+}
+
 /// While a dialog is open, an action that would open another one is refused.
 /// A dialog action is one whose label ends in an ellipsis (`Options...`).
 pub fn modal_refusal(modal_open: bool, label: &str) -> Option<&'static str> {
@@ -149,28 +190,51 @@ pub struct ControlState {
 pub fn describe(
     spec: &DialogSpec,
     rows: &[(String, [f64; 4])],
+    drawn: impl Fn(&str) -> Vec<(usize, [f64; 4])>,
     read: impl Fn(&Control) -> ControlState,
 ) -> serde_json::Value {
-    let controls: Vec<_> = spec
-        .expanded()
-        .iter()
-        .map(|c| {
-            let s = read(c);
-            let kind = format!("{:?}", c.kind).to_lowercase();
-            let mut state = serde_json::json!({"name": c.name, "kind": kind, "text": s.text, "rect": s.rect, "visible": s.visible, "checked": s.checked});
-            if !s.items.is_empty() {
-                state["items"] = serde_json::json!(s.items);
-            }
-            state
-        })
-        .collect();
-    // the host passes only the rows drawn in THIS dialog (the Options page
-    // tree, a palette ListBox like New Project's framework list)
-    let rows: Vec<_> = rows
+    let told = |c: &Control, s: ControlState| {
+        let kind = format!("{:?}", c.kind).to_lowercase();
+        let mut state = serde_json::json!({"name": c.name, "kind": kind, "text": s.text, "rect": s.rect, "visible": s.visible, "checked": s.checked});
+        if !s.items.is_empty() {
+            state["items"] = serde_json::json!(s.items);
+        }
+        state
+    };
+    let own = spec.expanded();
+    let mut controls: Vec<_> = own.iter().map(|c| told(c, read(c))).collect();
+    // the host passes only the rows drawn in THIS dialog (a palette ListBox
+    // like New Project's framework list)
+    let mut rows: Vec<_> = rows
         .iter()
         .map(|(text, rect)| serde_json::json!({"text": text, "rect": rect}))
         .collect();
+    for list in spec.lists() {
+        for (at, rect) in drawn(list.name) {
+            // A row is made for more than one use: what this one does not show is not in it
+            let has = list.row(at).map(|c| (read(&c), c));
+            let has: Vec<_> = has.filter(|(s, _)| s.visible && s.rect[3] > 0.0).collect();
+            rows.push(serde_json::json!({"text": labels_of(&has, ""), "rect": rect}));
+            for (state, control) in has.iter().filter(|(_, c)| c.kind != ControlKind::Label) {
+                let mut state = state.clone();
+                if state.text.is_empty() && control.kind != ControlKind::Text {
+                    let beside = control.name.rsplit_once('.').map_or("", |(b, _)| b);
+                    state.text = labels_of(&has, beside);
+                }
+                controls.push(told(control, state));
+            }
+        }
+    }
     serde_json::json!({ "open": spec.name, "controls": controls, "rows": rows })
+}
+
+/// What the labels under `beside` say, one after the other.
+fn labels_of(row: &[(ControlState, Control)], beside: &str) -> String {
+    let labels = row.iter().filter(|(s, c)| {
+        c.kind == ControlKind::Label && !s.text.is_empty() && c.name.starts_with(beside)
+    });
+    let texts: Vec<_> = labels.map(|(s, _)| s.text.as_str()).collect();
+    texts.join(" | ")
 }
 
 #[note("dialogs-new-project")]

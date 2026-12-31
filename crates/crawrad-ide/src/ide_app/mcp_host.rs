@@ -440,7 +440,7 @@ impl McpServer {
             return self.audited(name, args, a);
         }
         if name == "project.info" {
-            return self.tool_project_info(&app.host, app.project_folder());
+            return self.tool_project_info(&app.host, &app.abas, app.project_folder());
         }
         if name == "project.create_file" {
             return self.tool_project_create_file(app, cx, args);
@@ -681,13 +681,18 @@ impl McpServer {
         )
     }
 
-    fn tool_project_info(&mut self, host: &HostModel, member: Option<PathBuf>) -> ToolCallResult {
+    fn tool_project_info(
+        &mut self,
+        host: &HostModel,
+        tabs: &crawrad_host::editor_tabs::EditorTabs,
+        member: Option<PathBuf>,
+    ) -> ToolCallResult {
         let group = (member.as_deref()).map(crawrad_project::explorer::group_of_member);
         let roots = (group.as_deref(), member.as_deref());
-        let (open, center) = (host.open_file_paths(), host.center().as_str());
+        let (dirty, center) = (host.has_unsaved_work(), host.center().as_str());
         self.record_audit("project.info", &json!({}), "applied");
-        let file = host.active_file();
-        project_tool::workspace_info_answer(roots, file, center, host.has_unsaved_work(), &open).0
+        let (file, open) = (host.front_file(tabs), host.open_files(tabs));
+        project_tool::workspace_info_answer(roots, file, center, dirty, &open).0
     }
 
     fn tool_project_create(

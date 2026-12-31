@@ -304,7 +304,6 @@ impl IdeApp {
             if let Some(mut lista) = opt_arvore.borrow_mut_if_eq(&proximo) {
                 let brush = self.chrome_brush(cx);
                 lista.set_item_range(cx, 0, opt_linhas.len());
-                self.dialog_rows.clear(); // what view.get_dialog reports as `rows`
                 while let Some(i) = lista.next_visible_item(cx) {
                     let Some(linha) = opt_linhas.get(i) else {
                         continue;
@@ -320,7 +319,6 @@ impl IdeApp {
                             strip::chrome_into(cx, &face, chrome_of_row(papel), &brush);
                             item.label(id!(face.nome)).set_text(cx, name);
                             item.draw_all(cx, &mut Scope::empty());
-                            self.dialog_rows.push((name.to_string(), item.area()));
                         }
                         options::OptionRow::Item(c) => {
                             let item = lista.item(cx, i, live_id!(OptItem));
@@ -331,7 +329,6 @@ impl IdeApp {
                             let marca = f64::from(u8::from(*c == opt_secao));
                             item.apply_over(cx, live! { draw_bg: { selecionada: (marca) } });
                             item.draw_all(cx, &mut Scope::empty());
-                            self.dialog_rows.push((c.label().to_string(), item.area()));
                         }
                     }
                 }
