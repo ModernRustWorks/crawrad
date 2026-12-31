@@ -851,6 +851,13 @@ fn line_text(session: &CodeSession, line: usize) -> Option<String> {
     session.document().as_text().as_lines().get(line).cloned()
 }
 
+/// Is the word the pointer was over still where it was?
+fn still_there(session: &CodeSession, w: &WordHover) -> bool {
+    let line = line_text(session, w.line);
+    let word = line.filter(|line| line.is_char_boundary(w.start.min(line.len())));
+    word.and_then(|line| word_span(&line, w.start)) == Some((w.start, w.end))
+}
+
 /// A diagnostic's colours per severity: the message and line number (text)
 /// and the band behind the line, end to end (band).
 #[derive(Live, LiveHook, LiveRegister)]
@@ -1476,7 +1483,10 @@ impl CodeEditor {
         if self.hover_timer.is_event(event).is_some()
             && let Some(w) = self.word_hover
         {
-            self.hover_rest = self.rest_of(Some(&*session), w);
+            self.hover_rest = self.rest_of(session, w);
+            if self.hover_rest.is_none() {
+                self.word_hover = None;
+            }
         }
         if self.tip_timer.is_event(event).is_some() && self.gutter_hover.is_some() {
             self.tip_shown = true;
@@ -2963,9 +2973,10 @@ impl CodeEditor {
         self.word_hover = now;
     }
 
-    /// The screen box of `w`, for the card.
-    fn rest_of(&self, session: Option<&CodeSession>, w: WordHover) -> Option<HoverRest> {
-        self.anchor_at(session?, w.line, w.start)
+    /// The screen box of `w`, for the card. None when the text was changed under the pointer
+    /// and the word is not there any more.
+    fn rest_of(&self, session: &CodeSession, w: WordHover) -> Option<HoverRest> {
+        still_there(session, &w).then(|| self.anchor_at(session, w.line, w.start))?
     }
 
     /// Where text position (`line`, `byte`) is on screen, in window
@@ -3009,7 +3020,8 @@ impl CodeEditor {
 
     /// Ctrl held over a name: a line under it, like a link.
     fn draw_link_underline(&mut self, cx: &mut Cx2d, session: &CodeSession) {
-        let Some(w) = self.word_hover.filter(|w| w.ctrl) else {
+        let held = self.word_hover.filter(|w| w.ctrl);
+        let Some(w) = held.filter(|w| still_there(session, w)) else {
             return;
         };
         if w.line < self.line_start || w.line >= self.line_end {
@@ -4432,3 +4444,7 @@ mod reveal_tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "test/hover/test.rs"]
+mod hover_tests;

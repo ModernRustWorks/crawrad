@@ -90,6 +90,8 @@ showed was fixed here. Five are open source in
   disk is full or the computer stops.
 - **Cancel** always ends a build or a clone, with every program it started: a child born at
   that moment could keep it in *Stopping...*.
+- The IDE no longer stops when the text under the pointer is changed by an agent, or by the
+  file read again, before the pointer's card opens.
 
 ### Agents
 
