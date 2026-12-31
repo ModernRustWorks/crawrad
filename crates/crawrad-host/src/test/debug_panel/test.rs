@@ -394,3 +394,30 @@ fn the_inline_values_are_asked_once_and_written_when_the_right_answer_comes() {
             .is_empty()
     );
 }
+
+/// What a program writes under the debugger is seen: its last lines, and no section for a
+/// program that wrote nothing.
+#[test]
+fn the_last_lines_the_program_wrote_are_shown() {
+    let mut debug = Debug::default();
+    let quiet = rows(&debug, &Breakpoints::default());
+    assert!(!quiet.contains(&Row::Section("OUTPUT")));
+
+    // A line may arrive in pieces.
+    debug.apply(Update::Output("li".into()));
+    debug.apply(Update::Output("ne 1\n".into()));
+    for n in 2..=20 {
+        debug.apply(Update::Output(format!("line {n}\n")));
+    }
+    let got = rows(&debug, &Breakpoints::default());
+    let at = got
+        .iter()
+        .position(|r| *r == Row::Section("OUTPUT"))
+        .unwrap();
+    assert_eq!(got[at + 1], Row::Note("line 9".into()));
+    assert_eq!(got[at + super::OUTPUT_LINES], Row::Note("line 20".into()));
+    assert_eq!(
+        got[at + super::OUTPUT_LINES + 1],
+        Row::Section("BREAKPOINTS")
+    );
+}
