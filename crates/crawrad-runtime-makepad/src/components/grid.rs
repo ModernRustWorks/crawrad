@@ -335,7 +335,12 @@ fn draw_design_rows(p: &mut Brush, c: &MakepadCtl, r: Rect, row_h: f64) {
         }
     }
     let body_space = (footer.pos.y - summary_h - (r.pos.y + header_h + filter_h)).max(0.0);
-    let body_rows = 1 + (body_space / row_h).floor().max(0.0) as usize;
+    // Why there are no rows is said on a clean page: the lines of the empty ones, in a
+    // layer above, went across the words
+    let body_rows = match rows {
+        Some(GridRows::Offline { .. }) => 1,
+        _ => 1 + (body_space / row_h).floor().max(0.0) as usize,
+    };
     for i in 0..body_rows {
         let cur_h = row_height_for(i);
         let cur_y = row_y(i);

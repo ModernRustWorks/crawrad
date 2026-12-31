@@ -15,11 +15,8 @@ live_design! {
     // `border_color` (a plain DrawQuad has no colour and paints red)
     pub DrawPageCell = {{DrawPageCell}} {
         fn pixel(self) -> vec4 {
-            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-            sdf.box(0.5, 0.5, self.rect_size.x - 1.0, self.rect_size.y - 1.0, 3.0);
-            sdf.fill_keep(self.color);
-            sdf.stroke(self.border_color, 1.0);
-            return sdf.result;
+            let at = self.pos * self.rect_size;
+            return CrawradCorners::boxed(at, self.rect_size, 6.0, 1.0, self.color, self.border_color);
         }
     }
 

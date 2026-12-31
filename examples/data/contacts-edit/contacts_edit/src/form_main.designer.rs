@@ -765,7 +765,7 @@ live_design! {
             }
             edt_name_vis = <View> {
                 width: Fit, height: Fit
-                edt_name = <TextInput> {
+                edt_name = <CrawradTextField> {
                     margin: {left: 104, top: 280}
                     width: 320, height: 24
                     padding: { top: 4.4, bottom: 0.0, left: 6.0, right: 6.0 }
@@ -784,7 +784,7 @@ live_design! {
             }
             edt_email_vis = <View> {
                 width: Fit, height: Fit
-                edt_email = <TextInput> {
+                edt_email = <CrawradTextField> {
                     margin: {left: 104, top: 316}
                     width: 320, height: 24
                     padding: { top: 4.4, bottom: 0.0, left: 6.0, right: 6.0 }
@@ -803,7 +803,7 @@ live_design! {
             }
             edt_city_vis = <View> {
                 width: Fit, height: Fit
-                edt_city = <TextInput> {
+                edt_city = <CrawradTextField> {
                     margin: {left: 104, top: 352}
                     width: 320, height: 24
                     padding: { top: 4.4, bottom: 0.0, left: 6.0, right: 6.0 }
