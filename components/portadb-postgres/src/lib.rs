@@ -3,6 +3,7 @@ use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use sqlx::postgres::PgValueFormat;
 use sqlx::types::chrono::{DateTime, NaiveDate, NaiveDateTime, NaiveTime, Utc};
@@ -62,6 +63,7 @@ impl DriverTrait for SqlxPostgresDriver {
 
         Ok(SqlxPostgresConnection {
             inner: Arc::new(tokio::sync::Mutex::new(Some(conn))),
+            undo: Arc::default(),
         })
     }
 }
@@ -69,6 +71,8 @@ impl DriverTrait for SqlxPostgresDriver {
 /// Active connection handle backed by `sqlx::PgConnection`.
 pub struct SqlxPostgresConnection {
     inner: Arc<tokio::sync::Mutex<Option<sqlx::PgConnection>>>,
+    /// A transaction was let go, and its `ROLLBACK` is still to be sent.
+    undo: Arc<AtomicBool>,
 }
 
 enum RowSink<'s, F, V> {
@@ -174,7 +178,7 @@ impl SqlxPostgresConnection {
         V: RowVisitor + Send,
     {
         let prepared = PostgresDialect.prepare_query(sql, params)?;
-        let mut guard = self.inner.lock().await;
+        let mut guard = self.ready().await?;
         let conn = guard
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -226,10 +230,42 @@ impl SqlxPostgresConnection {
     }
 }
 
+type Held<'a> = tokio::sync::MutexGuard<'a, Option<sqlx::PgConnection>>;
+
+/// Sends the `ROLLBACK` of a transaction that was let go. That there was none open any more
+/// is no error; that the connection is gone is one.
+async fn undo_what_was_let_go(held: &mut Held<'_>, undo: &AtomicBool) -> Result<(), Error> {
+    if undo.load(Ordering::SeqCst)
+        && let Some(conn) = held.as_mut()
+    {
+        let sent = {
+            use sqlx::Executor as _;
+            conn.execute("ROLLBACK;")
+                .await
+                .map(|_| ())
+                .map_err(map_sqlx_postgres_error)
+        };
+        if let Err(why @ Error::ConnectionLost(_)) = sent {
+            return Err(why);
+        }
+        undo.store(false, Ordering::SeqCst);
+    }
+    Ok(())
+}
+
+impl SqlxPostgresConnection {
+    /// The connection, with nothing left open by who used it before.
+    async fn ready(&self) -> Result<Held<'_>, Error> {
+        let mut held = self.inner.lock().await;
+        undo_what_was_let_go(&mut held, &self.undo).await?;
+        Ok(held)
+    }
+}
+
 impl DriverConnection for SqlxPostgresConnection {
     async fn execute(&mut self, sql: &str, params: &NamedParams) -> Result<u64, Error> {
         let prepared = PostgresDialect.prepare_query(sql, params)?;
-        let mut guard = self.inner.lock().await;
+        let mut guard = self.ready().await?;
         let conn = guard
             .as_mut()
             .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -278,7 +314,7 @@ impl DriverConnection for SqlxPostgresConnection {
 
     async fn begin_transaction(&mut self) -> Result<Box<dyn DriverTransaction + '_>, Error> {
         {
-            let mut guard = self.inner.lock().await;
+            let mut guard = self.ready().await?;
             let conn = guard
                 .as_mut()
                 .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
@@ -293,6 +329,16 @@ impl DriverConnection for SqlxPostgresConnection {
             is_active: true,
         });
         Ok(tx)
+    }
+
+    async fn ping(&mut self) -> Result<(), Error> {
+        let mut held = self.ready().await?;
+        let conn = held
+            .as_mut()
+            .ok_or_else(|| Error::ConnectionLost("connection is closed".to_string()))?;
+        sqlx::Connection::ping(conn)
+            .await
+            .map_err(map_sqlx_postgres_error)
     }
 
     async fn close(&mut self) -> Result<(), Error> {
@@ -352,6 +398,8 @@ impl DriverTransaction for SqlxPostgresTransaction<'_> {
                 return Err(Error::TransactionAlreadyClosed);
             }
             self.is_active = false;
+            // Unless the server says that it is done
+            self.conn.undo.store(true, Ordering::SeqCst);
             let mut guard = self.conn.inner.lock().await;
             let conn = guard
                 .as_mut()
@@ -360,6 +408,7 @@ impl DriverTransaction for SqlxPostgresTransaction<'_> {
             conn.execute("COMMIT;")
                 .await
                 .map_err(map_sqlx_postgres_error)?;
+            self.conn.undo.store(false, Ordering::SeqCst);
             Ok(())
         })
     }
@@ -387,15 +436,16 @@ impl Drop for SqlxPostgresTransaction<'_> {
     fn drop(&mut self) {
         if self.is_active {
             self.is_active = false;
-            let inner_clone = Arc::clone(&self.conn.inner);
-            tokio::spawn(async move {
-                if let Ok(mut guard) = inner_clone.try_lock()
-                    && let Some(conn) = guard.as_mut()
-                {
-                    use sqlx::Executor as _;
-                    let _ = conn.execute("ROLLBACK;").await;
-                }
-            });
+            self.conn.undo.store(true, Ordering::SeqCst);
+            // Now, to free what it holds. If there is no time for it, or no runtime, the
+            // next command of this connection sends it first.
+            if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+                let (inner, undo) = (Arc::clone(&self.conn.inner), Arc::clone(&self.conn.undo));
+                runtime.spawn(async move {
+                    let mut held = inner.lock().await;
+                    let _ = undo_what_was_let_go(&mut held, &undo).await;
+                });
+            }
         }
     }
 }
@@ -538,7 +588,13 @@ fn map_sqlx_postgres_error(err: sqlx::Error) -> Error {
                 }
             }
 
-            if message.contains("duplicate key value") || message.contains("unique constraint") {
+            // 57P: the server is being stopped, or ended this session; 08: the connection
+            let hung_up = |code: &str| code.starts_with("57P") || code.starts_with("08");
+            if db_err.code().is_some_and(|code| hung_up(&code)) {
+                Error::ConnectionLost(message)
+            } else if message.contains("duplicate key value")
+                || message.contains("unique constraint")
+            {
                 Error::UniqueViolation {
                     constraint,
                     message,

@@ -101,7 +101,7 @@ pub fn join_workspace(component: &Path) -> Result<bool, String> {
         return Ok(false);
     }
     doc.remove("workspace");
-    std::fs::write(&manifest, doc.to_string()).map_err(|e| fail(e.to_string()))?;
+    crawrad_os::safe_file::write(&manifest, doc.to_string()).map_err(|e| fail(e.to_string()))?;
     Ok(true)
 }
 

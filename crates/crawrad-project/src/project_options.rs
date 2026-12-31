@@ -90,7 +90,7 @@ fn edit_manifest(project_dir: &Path, header: &str, keys: &[(&str, String)]) -> R
     let path = project_dir.join(crate::workspace::MANIFEST);
     let content = std::fs::read_to_string(&path)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
-    std::fs::write(&path, set_section_keys(&content, header, keys))
+    crawrad_os::safe_file::write(&path, set_section_keys(&content, header, keys))
         .map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
@@ -212,7 +212,7 @@ pub fn write_sample_override(
     o: &LogOptions,
 ) -> Result<PathBuf, String> {
     let path = project_dir.join(crawrad_actions::project_log::override_file(app));
-    std::fs::write(&path, crawrad_actions::project_log::sample_override(app, o))
+    crawrad_os::safe_file::write(&path, crawrad_actions::project_log::sample_override(app, o))
         .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
     Ok(path)
 }
@@ -669,7 +669,7 @@ pub fn refresh_rc(project_dir: &Path, title: &str, version: &str) -> Result<(), 
     if !now.replace("\r\n", "\n").starts_with(OWN_RC) || now == text {
         return Ok(());
     }
-    std::fs::write(&rc, text).map_err(|e| format!("cannot write {APP_RC}: {e}"))
+    crawrad_os::safe_file::write(&rc, text).map_err(|e| format!("cannot write {APP_RC}: {e}"))
 }
 
 /// The version `Cargo.toml` says, or that of a new project when it is said elsewhere.
@@ -690,7 +690,7 @@ pub fn apply_icon(project_dir: &Path, choice: IconSource) -> Result<IconChoice, 
     let ico = icon_bytes(&choice)?;
     let png = preview_png(&ico, 256).ok_or("not a valid .ico (no readable frame)")?;
     for (name, bytes) in [(ICON_ICO, &ico), (ICON_PNG, &png)] {
-        std::fs::write(project_dir.join(name), bytes)
+        crawrad_os::safe_file::write(project_dir.join(name), bytes)
             .map_err(|e| format!("cannot write {name}: {e}"))?;
     }
     Ok(match choice {

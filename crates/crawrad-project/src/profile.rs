@@ -173,7 +173,7 @@ impl Profile {
     pub fn write(&self, dir: &Path, name: &str) -> Result<(), String> {
         let file = Self::file(dir, name)?;
         std::fs::create_dir_all(dir)
-            .and_then(|_| std::fs::write(file, self.encode()))
+            .and_then(|_| crawrad_os::safe_file::write(file, self.encode()))
             .map_err(|e| format!("could not save `{}`: {e}", name.trim()))
     }
 

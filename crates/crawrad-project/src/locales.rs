@@ -155,7 +155,7 @@ pub fn write_locale(
             quoted(from),
         ));
     }
-    std::fs::write(&path, content)
+    crawrad_os::safe_file::write(&path, content)
         .map_err(|e| format!("cannot write file {}: {e}", path.display()))?;
     Ok(())
 }

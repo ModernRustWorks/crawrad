@@ -499,7 +499,7 @@ impl Problems {
                 format!("{} has unsaved changes: open it, then Fix", file.display()),
             );
         }
-        match std::fs::write(&file, text) {
+        match crawrad_os::safe_file::write(&file, text) {
             Ok(()) => (
                 None,
                 format!("Fixed: {what} -- build again to refresh the list"),

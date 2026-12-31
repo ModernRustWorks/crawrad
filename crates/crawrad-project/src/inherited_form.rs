@@ -200,7 +200,7 @@ impl NewInheritedForm {
         let doc = Document::new_inherited(name, class, &base.name);
         let json = doc.to_json().map_err(|e| e.to_string())?;
         let path = self.dir.join(format!("{name}.crawform"));
-        std::fs::write(&path, json).map_err(|e| e.to_string())?;
+        crawrad_os::safe_file::write(&path, json).map_err(|e| e.to_string())?;
         Ok(path)
     }
 }
