@@ -29,7 +29,7 @@ my_app/
 
 ## Console Application
 
-Creates a lightweight Rust command-line tool with clean argument parsing, error handling, and terminal output. No UI dependencies or GPU overhead.
+Creates a Rust program with no form. Run shows it in the Terminal panel, where it also reads what is typed.
 
 Platforms: Windows, Linux, macOS.
 

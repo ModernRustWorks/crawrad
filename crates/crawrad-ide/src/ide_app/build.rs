@@ -450,6 +450,7 @@ impl IdeApp {
             self.status = Some(crawrad_project::app_run::already_running_message(pid));
             return;
         }
+        self.terminal.free_program();
         // Run on chose Android (#157): the APK, not the desktop build.
         let member = self.active_member_folder();
         if member
@@ -667,8 +668,14 @@ impl IdeApp {
             ));
             return;
         }
+        let plain = self.host.debug_mut().take_run_without_debugger();
+        // With no place to stop at, a console program is worth more seen and typed to.
+        let stops = !plain && !self.host.breakpoints().is_empty();
+        if !stops && self.project_kind_now().0 == Some("console") {
+            return self.run_in_terminal(cx, &raiz, &pacote);
+        }
         let mut sem_depurador = String::new();
-        if !self.host.debug_mut().take_run_without_debugger() {
+        if !plain {
             let exe = artefatos
                 .iter()
                 .find(|a| a.package_name == pacote && a.executable.is_some())

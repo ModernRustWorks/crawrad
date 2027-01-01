@@ -770,7 +770,7 @@ impl LspClient {
             docs.insert(uri, text.to_string());
         }
         self.send_notification("textDocument/didOpen", params)?;
-        self.pull.ask(file_path, version);
+        self.pull.ask(file_path);
         Ok(())
     }
 
@@ -897,7 +897,7 @@ impl LspClient {
         self.last_change_bytes
             .store(params.to_string().len() as u64, Ordering::Relaxed);
         self.send_notification("textDocument/didChange", params)?;
-        self.pull.ask(file_path, version);
+        self.pull.ask(file_path);
         Ok(())
     }
 

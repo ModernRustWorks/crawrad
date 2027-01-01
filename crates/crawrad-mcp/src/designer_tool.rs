@@ -215,7 +215,12 @@ pub fn add_component(d: &mut impl Designer, args: &Value) -> Answer {
         "revision": rev,
         "status": "ok"
     });
-    let said = format!("Added {class} component '{new_id}' (rev {rev}).");
+    let called = if name == new_id {
+        format!("'{name}' (rev {rev})")
+    } else {
+        format!("'{name}' (id '{new_id}', rev {rev})")
+    };
+    let said = format!("Added {class} component {called}.");
     (ToolCallResult::success_json(data, said), "applied")
 }
 

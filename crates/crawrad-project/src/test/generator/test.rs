@@ -943,6 +943,40 @@ fn missing_sibling_form_files_are_generated_without_touching_existing_user_file(
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// The Explorer asks for its plan each time it is drawn: with forty forms, writing the
+/// code of all of them took two seconds of every frame.
+#[test]
+fn the_explorer_does_not_generate_the_forms_that_have_their_files() {
+    let (root, doc) = crate::fixture::mock_project("explorer-siblings");
+    let order = root.join("src/form_order.crawform");
+    let sibling = crawrad_ir::Document::new("form_order", "Form");
+    sibling.save(&order).expect("save sibling crawform");
+    let designer = Path::new("src/form_order.designer.rs");
+    let preview = || preview_plan(Some(&root), &doc, &|_| None);
+    let has = |files: &[crawrad_codegen::Arquivo]| files.iter().any(|f| f.caminho == designer);
+
+    // One without its files is in it: the Explorer shows what is to be written.
+    assert!(has(&preview().expect("a plan")));
+
+    let all = || prepare(&root, &mut (), &doc, "meu_app", EmptyHandlers::Remove).expect("prepare");
+    write(&root, all(), &mut ());
+    std::fs::write(root.join(designer), "// written by an older version\n").expect("the old one");
+    let (whole, light) = (all().files.expect("a plan"), preview().expect("a plan"));
+    assert!(has(&whole), "Generate brings it up to date");
+    assert!(!has(&light), "the Explorer does not ask for it");
+    let lines = |files| crate::explorer_model::intersect(files, &root);
+    assert_eq!(lines(&light), lines(&whole), "and shows the same");
+
+    // Broken, it is not the open form's to answer for while its files are there.
+    std::fs::write(&order, "{ not a form").expect("break it");
+    assert!(preview().is_ok());
+    std::fs::remove_file(root.join(designer)).expect("remove designer");
+    let why = preview().expect_err("the program needs it").to_string();
+    assert!(why.contains("form_order"), "{why}");
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn corrupt_sibling_form_returns_refusal_naming_the_form() {
     let (root, doc) = crate::fixture::mock_project("corrupt-sibling");

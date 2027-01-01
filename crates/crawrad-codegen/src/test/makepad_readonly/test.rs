@@ -362,7 +362,7 @@ fn split_makepad_designer(designer: &str) -> (&str, &str, &str, &str) {
 /// control owns a `<TextInput>`, `<CrawradComboBox>`, `<CrawradStringGrid>`, or
 /// `<CrawradDataGrid>` widget — derived from the DSL itself, not a class list.
 fn discover_widget_readonly_kind(dsl: &str, field: &str) -> Option<(WidgetReadonlyKind, String)> {
-    let direct_text = format!("{field} = <TextInput>");
+    let direct_text = format!("{field} = <CrawradTextField>");
     let inner_text = format!("{field}_");
     let combo = format!("{field} = <CrawradComboBox>");
     let sgrid = format!("{field} = <CrawradStringGrid>");
@@ -381,7 +381,8 @@ fn discover_widget_readonly_kind(dsl: &str, field: &str) -> Option<(WidgetReadon
             return Some((WidgetReadonlyKind::DataGrid, collect_block(&lines, idx)));
         }
         if t.starts_with(&direct_text)
-            || (t.starts_with(&inner_text) && t.contains("= <TextInput>"))
+            || (t.starts_with(&inner_text)
+                && (t.contains("= <TextInput>") || t.contains("= <CrawradTextField>")))
         {
             return Some((WidgetReadonlyKind::TextInput, collect_block(&lines, idx)));
         }
@@ -1048,10 +1049,10 @@ fn the_guard_catches_every_makepad_readonly_regression() {
     let broken = "\
         live_design! {\n\
             dtp1 = <View> {\n\
-                dtp1_edit = <TextInput> { text: \"01/01/2000\" }\n\
+                dtp1_edit = <CrawradTextField> { text: \"01/01/2000\" }\n\
             }\n\
             spn1 = <View> {\n\
-                spn1_edit = <TextInput> { empty_text: \"\" }\n\
+                spn1_edit = <CrawradTextField> { empty_text: \"\" }\n\
             }\n\
             cbo1 = <CrawradComboBox> {}\n\
             grd1 = <CrawradStringGrid> {}\n\

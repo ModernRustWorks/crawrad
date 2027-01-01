@@ -73,42 +73,8 @@ live_design! {
     // canvas control is made. ONE shader, N instances.
     pub DrawCaixa = {{DrawCaixa}} {
         fn pixel(self) -> vec4 {
-            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-            let e = self.espessura;
-            let w = self.rect_size.x - e;
-            let h = self.rect_size.y - e;
-            // WHY TWO SHAPES, and not just `sdf.box`.
-            //
-            // `Sdf2d::box` is NOT a signed distance: inside it equals
-            // `-2r` and nothing else (makepad-draw-1.0.0/src/shader/std.rs:394-401,
-            // `bp = max(...,0)` zeroes inside the box). With `r = 0` this yields
-            // `dist = 0` across the entire interior, and the two consequences were
-            // MEASURED on screen:
-            //
-            //  - `fill_keep` paints nothing (alpha = clamp(0 * aa) = 0);
-            //  - `stroke` paints the ENTIRE box (alpha = clamp(width * aa)).
-            //
-            // The form paper (which asked for radius 0) came out **#70748e** — the BORDER
-            // color at 71% over the canvas background, without a drop of
-            // `MAKEPAD_PAPER`. It was the form without paper, and part of "everything is
-            // the same rectangle" that the owner rejected.
-            //
-            // `Sdf2d::rect` (`std.rs:478-485`) is truly signed. Therefore:
-            // straight corners use `rect`, and only what actually asks for radius uses `box` —
-            // with enough depth for the fill to be opaque
-            // (`2r >= 3`, which is the minimum radius of 3 below).
-            //
-            // The `* 0.5` in `box` is the same doubling: the radius that arrives here is the
-            // corner radius as everyone understands it, and `Sdf2d` uses `2r`.
-            if self.raio < 3.0 {
-                sdf.rect(e * 0.5, e * 0.5, w, h);
-            }
-            else {
-                sdf.box(e * 0.5, e * 0.5, w, h, self.raio * 0.5);
-            }
-            sdf.fill_keep(self.fundo);
-            sdf.stroke(self.borda, e);
-            return sdf.result;
+            let at = self.pos * self.rect_size;
+            return CrawradCorners::boxed(at, self.rect_size, self.raio, self.espessura, self.fundo, self.borda);
         }
     }
 
@@ -261,19 +227,8 @@ live_design! {
     // another live class it gets another draw call.
     pub DrawSelo = {{DrawSelo}} {
         fn pixel(self) -> vec4 {
-            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-            let e = self.espessura;
-            let w = self.rect_size.x - e;
-            let h = self.rect_size.y - e;
-            if self.raio < 3.0 {
-                sdf.rect(e * 0.5, e * 0.5, w, h);
-            }
-            else {
-                sdf.box(e * 0.5, e * 0.5, w, h, self.raio * 0.5);
-            }
-            sdf.fill_keep(self.fundo);
-            sdf.stroke(self.borda, e);
-            return sdf.result;
+            let at = self.pos * self.rect_size;
+            return CrawradCorners::boxed(at, self.rect_size, self.raio, self.espessura, self.fundo, self.borda);
         }
     }
 
@@ -303,19 +258,8 @@ live_design! {
     // the earlier fix.
     pub DrawChrome = {{DrawChrome}} {
         fn pixel(self) -> vec4 {
-            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-            let e = self.espessura;
-            let w = self.rect_size.x - e;
-            let h = self.rect_size.y - e;
-            if self.raio < 3.0 {
-                sdf.rect(e * 0.5, e * 0.5, w, h);
-            }
-            else {
-                sdf.box(e * 0.5, e * 0.5, w, h, self.raio * 0.5);
-            }
-            sdf.fill_keep(self.fundo);
-            sdf.stroke(self.borda, e);
-            return sdf.result;
+            let at = self.pos * self.rect_size;
+            return CrawradCorners::boxed(at, self.rect_size, self.raio, self.espessura, self.fundo, self.borda);
         }
     }
 

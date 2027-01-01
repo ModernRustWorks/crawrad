@@ -39,10 +39,14 @@
 //! even that folder exists, the last try is the temporary directory.
 //!
 //! The file is **rewritten** on each failure, not appended: whoever asks for
-//! help is talking about the failure of now.
+//! help is talking about the failure of now. Failures of the SAME run stay
+//! together, the first one first: a panic inside a window procedure is followed
+//! at once by "panic in a function that cannot unwind", which says nothing of
+//! the cause and used to take its place in the file.
 
 use crawrad_note::note;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 #[note("crash-report-file-name")]
 pub const FILE_NAME: &str = "crash-report.log";
@@ -148,15 +152,37 @@ fn message(error: &str, file: Option<&Path>) -> String {
 
 #[note("crash-report-report-2")]
 pub fn report(error: &str, details: &str, configuration: Option<PathBuf>, show_box: bool) -> u8 {
-    let report = prepare(error, details, report_folder(configuration).as_deref());
+    let (error, details, again) = after_the_first(error, details);
+    let report = prepare(&error, &details, report_folder(configuration).as_deref());
     // stderr stays: `windows_subsystem = "windows"` does not close it, it just
     // does not ALLOCATE a console. Whoever launches the IDE with stderr
     // redirected (a script, CI, a terminal) still gets this text.
     eprintln!("{}\n\n{details}", report.message);
-    if show_box {
+    // The box of the first failure already said it: one is enough
+    if show_box && !again {
         show_message_box(&report.message);
     }
     report.code
+}
+
+/// What this run already reported: the error and its details.
+static REPORTED: Mutex<Option<(String, String)>> = Mutex::new(None);
+
+/// `error` and `details` after what this run already reported, and whether there
+/// was something: the cause is in the first, and it is not lost.
+fn after_the_first(error: &str, details: &str) -> (String, String, bool) {
+    // This is the failure path: a poisoned lock still holds what is wanted
+    let mut reported = REPORTED.lock().unwrap_or_else(|held| held.into_inner());
+    let again = reported.is_some();
+    let all = match reported.take() {
+        Some((first, more)) => (
+            format!("{first}\nAfter it: {error}"),
+            format!("{more}\n\nAfter it: {error}\n{details}"),
+        ),
+        None => (error.to_owned(), details.to_owned()),
+    };
+    *reported = Some(all.clone());
+    (all.0, all.1, again)
 }
 
 #[note("crash-report-show-message-box")]

@@ -75,3 +75,28 @@ fn dropping_the_tree_ends_it() {
     until("the root is gone", || root.try_wait().unwrap().is_some());
     assert_ne!(pid, 0);
 }
+
+/// A process with children is told from one with none, and from one that is gone.
+#[test]
+fn a_process_with_children_is_known_by_them() {
+    let (mut root, marker) = a_tree("children");
+    let tree = ProcessTree::adopt(&root).unwrap();
+    until("cmd has started both pings", || marker.exists());
+    let _ = std::fs::remove_file(&marker);
+    assert!(super::has_children(root.id()));
+
+    let mut alone = crate::process::no_console("ping")
+        .args(["-n", "60", "127.0.0.1"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(!super::has_children(alone.id()), "a ping starts nobody");
+    alone.kill().unwrap();
+    let _ = alone.wait();
+
+    tree.end();
+    let _ = root.wait();
+    until("no child is left", || !super::has_children(root.id()));
+}

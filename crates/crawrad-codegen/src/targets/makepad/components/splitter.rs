@@ -21,7 +21,7 @@ impl MakepadComponentCodegen for SplitterCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("Splitter").expect("Splitter desc");
         // `offset` and `press` come from `state::EXTRA_FIELDS`
         let body = state::fields_of(desc)
@@ -33,7 +33,7 @@ impl MakepadComponentCodegen for SplitterCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("Splitter").expect("Splitter desc");
         let mut inits: Vec<String> = state::inits_of(node, desc)
             .iter()

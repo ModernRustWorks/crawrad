@@ -361,6 +361,24 @@ pub fn plan_open(args: &Value, has_unsaved_changes: bool) -> Result<OpenDestinat
     }
 }
 
+/// Where a new file goes. A path counts from the workspace; one that starts in a folder
+/// only the project in front has, such as `src`, counts from that project: in the
+/// workspace it would make a second `src`, which no crate compiles.
+pub fn new_file_path(path: &str, root: Option<&Path>, member: Option<&Path>) -> PathBuf {
+    let in_root = crate::project_tree::resolve(path, root);
+    let first = Path::new(path).components().next();
+    match (root, member, first) {
+        (Some(root), Some(member), Some(std::path::Component::Normal(first)))
+            if Path::new(path).components().count() > 1
+                && !root.join(first).exists()
+                && member.join(first).is_dir() =>
+        {
+            member.join(path)
+        }
+        _ => in_root,
+    }
+}
+
 /// Prepares parameters and verifies guards for `project.create_file`.
 pub fn prepare_create_file<'a>(
     args: &'a Value,

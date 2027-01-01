@@ -6,11 +6,10 @@
 //! pumps it once a frame and shows where the program stopped.
 
 use crawrad_os::tasks::wake;
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crawrad_actions::Panel;
-use crawrad_dap::{Command, DebugController, LaunchConfig};
+use crawrad_dap::{Command, DebugController};
 use crawrad_host::DebugEvent;
 use crawrad_host::debug_panel::Row;
 use makepad_widgets::*;
@@ -47,28 +46,9 @@ impl IdeApp {
         cwd: &Path,
     ) -> Result<(), String> {
         let adapter = crawrad_dap::adapter::locate().map_err(|missing| missing.to_string())?;
-        let breakpoints: BTreeMap<PathBuf, Vec<i64>> = self
-            .host
-            .breakpoints()
-            .files()
-            .map(|(file, lines)| {
-                (
-                    file.to_path_buf(),
-                    lines.into_iter().map(i64::from).collect(),
-                )
-            })
-            .collect();
+        let breakpoints = self.host.breakpoints().for_adapter();
         let presenter = Box::new(crawrad_dap_rust::RustPresenter::for_program(&program));
-        let config = LaunchConfig {
-            program,
-            cwd: Some(cwd.to_path_buf()),
-            // A panic names the project's frames, and macOS keeps its own log to itself.
-            extra: serde_json::Map::from_iter([(
-                "env".to_string(),
-                serde_json::json!(["RUST_BACKTRACE=1", "IDE_DISABLED_OS_ACTIVITY_DT_MODE=1"]),
-            )]),
-            ..LaunchConfig::default()
-        };
+        let config = crawrad_dap_rust::launch(program, cwd);
         let session =
             DebugController::launch_process(adapter, config, breakpoints, presenter, wake);
         self.host.debug_mut().start(session);
@@ -91,9 +71,8 @@ impl IdeApp {
                     line,
                     reason,
                 } => self.show_stopped_at(cx, file, line, &reason),
-                DebugEvent::Stopped { file: None, .. } => {}
+                DebugEvent::Stopped { file: None, .. } | DebugEvent::Inspected => {}
                 DebugEvent::Resumed => self.status = Some("running under the debugger".into()),
-                DebugEvent::Inspected => {}
                 DebugEvent::Ended(text) => {
                     self.status = Some(text);
                     let stderr = self.host.debug_mut().output().concat();

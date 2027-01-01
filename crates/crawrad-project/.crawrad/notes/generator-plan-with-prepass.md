@@ -7,7 +7,7 @@ author:
 created: 
 title: "plan_with_prepass"
 tags: []
-signature: "pub fn plan_with_prepass (destination : Option < & Path > , ir : & Document , package : & str , editing : & dyn Fn (& Path) -> Option < String > , empty : EmptyHandlers ,) -> (Vec < crawrad_codegen :: Desligamento > , Result < Vec < crawrad_codegen :: Arquivo > , crawrad_codegen :: Erro > , Vec < String > ,)"
+signature: "pub fn plan_with_prepass (destination : Option < & Path > , ir : & Document , package : & str , editing : & dyn Fn (& Path) -> Option < String > , empty : EmptyHandlers ,) -> Covering"
 ---
 
 Generates the plan and identifies unlinked event bindings.

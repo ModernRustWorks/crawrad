@@ -357,7 +357,10 @@ impl Debug {
         };
         let mut events = Vec::new();
         for update in controller.take_updates() {
-            if let Some(event) = self.apply(update) {
+            // A program that talks a lot asks for one more look, not for a hundred.
+            if let Some(event) = self.apply(update)
+                && (event != DebugEvent::Inspected || events.last() != Some(&event))
+            {
                 events.push(event);
             }
         }
@@ -395,7 +398,7 @@ impl Debug {
             }
             Update::Output(text) => {
                 self.output.push(text);
-                None
+                Some(DebugEvent::Inspected)
             }
             Update::Terminated { exit_code } => {
                 let text = match exit_code {

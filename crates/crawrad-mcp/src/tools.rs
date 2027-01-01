@@ -1061,7 +1061,7 @@ pub fn build_tools_list_with_registry(
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "Relative file path inside the project"
+                    "description": "File path, counted from the project or from its workspace"
                 },
                 "content": {
                     "type": "string",
