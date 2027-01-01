@@ -827,7 +827,7 @@ fn a_workspace_lists_its_crates_notes_and_the_editors_unsaved_anchors() {
 
     // The editor holds the unsaved anchors the dialog wrote.
     let buffer = "// [crawrad:comment#c1]\n#[note(\"press-doc\")]\npub fn press() {}\n".to_string();
-    let live = index_project_live(&root, |p| (p == lib).then(|| buffer.clone()));
+    let live = index_project_live(Some(&root), |p| (p == lib).then(|| buffer.clone()));
     let c1 = live.iter().find(|n| n.id == "c1").unwrap();
     assert_eq!(
         (c1.file.as_deref(), c1.line),
@@ -837,4 +837,12 @@ fn a_workspace_lists_its_crates_notes_and_the_editors_unsaved_anchors() {
     assert_eq!(d.line, Some(2));
 
     let _ = fs::remove_dir_all(&root);
+}
+
+/// The folder the IDE was started from can be a whole disk: it is not a project.
+#[test]
+fn with_no_project_no_folder_is_read() {
+    let here = std::env::current_dir().expect("a folder");
+    assert!(!index_project(&here).is_empty(), "this crate has notes");
+    assert!(index_project_live(None, |_| panic!("a file was asked for")).is_empty());
 }

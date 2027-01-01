@@ -438,3 +438,31 @@ fn a_stage_is_a_step_the_ide_takes_itself() {
     assert_eq!(card.counter(), None);
     assert_eq!(card.fraction(), None);
 }
+
+/// What cargo writes before it compiles the first crate.
+#[test]
+fn the_first_build_says_what_it_downloads() {
+    let mut p = BuildProgress::new("Building", "shop", "cargo build");
+    let mut said = Vec::new();
+    for line in [
+        "    Updating git repository `https://github.com/ModernRustWorks/crawrad`",
+        "    Updating crates.io index",
+        "     Locking 180 packages to latest compatible versions",
+        "  Downloaded serde v1.0.228",
+        "   Compiling serde v1.0.228",
+    ] {
+        p.feed(crawrad_os::process::Pipe::Stderr, line);
+        said.push(crate::build_dialog::dialog_current_action(&p).unwrap_or_default());
+    }
+    assert_eq!(
+        said,
+        [
+            "Downloading crawrad",
+            "Updating crates.io index",
+            "Updating crates.io index",
+            "Downloaded serde v1.0.228",
+            "Compiling serde v1.0.228",
+        ]
+    );
+    assert_eq!(p.done(), 0, "nothing of this is a crate compiled");
+}

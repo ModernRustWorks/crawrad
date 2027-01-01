@@ -52,6 +52,7 @@ pub mod lint_profiles;
 pub mod lints;
 pub mod lints_page;
 pub mod locales;
+pub mod manifest_dependency;
 pub mod name_prompt;
 pub mod new_component;
 pub mod note_dialog;

@@ -41,9 +41,9 @@ pub fn filter_files(files: &[PathBuf], filter: &str) -> Vec<PathBuf> {
 }
 
 #[note("quick-open-scan-project-files")]
-pub fn scan_project_files(root: &Path) -> Vec<PathBuf> {
+pub fn scan_project_files(root: Option<&Path>) -> Vec<PathBuf> {
     let mut found = Vec::new();
-    let mut stack = vec![root.to_path_buf()];
+    let mut stack: Vec<PathBuf> = root.map(Path::to_path_buf).into_iter().collect();
 
     while let Some(dir) = stack.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {
