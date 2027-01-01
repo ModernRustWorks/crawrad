@@ -94,6 +94,11 @@ impl BuildProgress {
                     ("Compiling", "Compiling ", true),
                     ("Checking", "Checking ", true),
                     ("Compiling", "Fresh ", false),
+                    // The first build of a program gets its crates before it
+                    // compiles any, and that can take minutes.
+                    ("Downloading", "Updating git repository ", true),
+                    ("Updating", "Updating ", true),
+                    ("Downloaded", "Downloaded ", true),
                     // Not cargo's: `build_run` writes it when it installs a
                     // target the build needs (#158). It is here and not in a
                     // channel of its own because the card already reads one
@@ -108,6 +113,10 @@ impl BuildProgress {
                         .map(|rest| (action, rest, logged))
                 }) {
                     let target = rest.split_once(" (").map_or(rest, |(before, _)| before);
+                    let target = match target.trim_matches('`').rsplit_once('/') {
+                        Some((_, repository)) if action == "Downloading" => repository,
+                        _ => target,
+                    };
                     self.current = Some(target.trim().to_string());
                     self.current_action = Some(action.to_string());
                     if logged {

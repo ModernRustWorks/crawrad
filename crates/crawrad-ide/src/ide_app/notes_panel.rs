@@ -12,7 +12,8 @@ use super::{IdeApp, layout};
 
 impl IdeApp {
     pub(super) fn refresh_notes(&mut self, cx: &mut Cx) {
-        let notes = index_project_live(&self.raiz_do_projeto(), |p| self.get_editor_buffer(p));
+        let root = self.raiz().map(|_| self.raiz_do_projeto());
+        let notes = index_project_live(root.as_deref(), |p| self.get_editor_buffer(p));
         self.notes.set_notes(notes);
         self.paint_notes(cx);
     }
