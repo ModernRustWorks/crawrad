@@ -534,14 +534,21 @@ pub fn alert_reason_in(
 
 #[note("notes-panel-index-project")]
 pub fn index_project(root: &Path) -> Vec<IndexedNote> {
-    index_project_live(root, |_| None)
+    index_project_live(Some(root), |_| None)
 }
 
 /// As [`index_project`], reading a source from `live` first: an editor with
 /// unsaved edits already holds the anchor the note dialog just wrote. The notes
 /// come from the workspace's `.crawrad/notes` AND each crate's, where a
-/// documentation note lives (`cargo doc` reads it there).
-pub fn index_project_live(root: &Path, live: impl Fn(&Path) -> Option<String>) -> Vec<IndexedNote> {
+/// documentation note lives (`cargo doc` reads it there). With no project (`None`) there
+/// is nothing to read: the folder the IDE was started from can be a whole disk.
+pub fn index_project_live(
+    root: Option<&Path>,
+    live: impl Fn(&Path) -> Option<String>,
+) -> Vec<IndexedNote> {
+    let Some(root) = root else {
+        return Vec::new();
+    };
     let mut dirs = vec![root.to_path_buf()];
     collect_crate_dirs(root, &mut dirs);
     let mut notes: BTreeMap<String, SidecarNote> = dirs

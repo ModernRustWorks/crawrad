@@ -36,6 +36,8 @@ showed was fixed here. Five are open source in
   The first terminal can be closed, as the others, and a click in one selects nothing.
 - **Run** on the web: the page no longer stays blank when the browser sends its request in
   pieces, or with many cookies of this address.
+- The first **Run** of a program with a database no longer stops the window while the crates of
+  CrawRAD are downloaded: that is now part of the build, with its progress.
 - The palette, the Object Inspector and the sizes follow the platform chosen.
 - A publish that fails in the middle leaves the last one whole, and the next goes in.
 

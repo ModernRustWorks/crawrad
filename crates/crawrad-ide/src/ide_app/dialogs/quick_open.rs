@@ -6,7 +6,6 @@ use crawrad_host::quick_open::{
 };
 use crawrad_note::note;
 use makepad_widgets::makepad_draw::text::selection::Cursor;
-use std::path::PathBuf;
 
 impl IdeApp {
     // --- GOTO LINE (Ctrl+G) ---
@@ -180,8 +179,7 @@ impl IdeApp {
         self.quick_open_aberto = true;
         self.quick_open_filtro.clear();
         self.quick_open_focar = true;
-        let raiz = self.raiz().unwrap_or_else(|| PathBuf::from("."));
-        self.quick_open_arquivos = scan_project_files(&raiz);
+        self.quick_open_arquivos = scan_project_files(self.raiz().as_deref());
         self.quick_open_filtrados = self.quick_open_arquivos.clone();
         self.quick_open_comandos.clear();
         self.refresh(cx);
