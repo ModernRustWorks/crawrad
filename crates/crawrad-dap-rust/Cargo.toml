@@ -13,9 +13,7 @@ gimli.workspace = true
 object.workspace = true
 pdb2.workspace = true
 crawrad-dap.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true
-
-[dev-dependencies]
-serde_json.workspace = true

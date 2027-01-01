@@ -21,7 +21,7 @@ impl MakepadComponentCodegen for ShapeCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("Shape").expect("Shape desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -29,7 +29,7 @@ impl MakepadComponentCodegen for ShapeCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("Shape").expect("Shape desc");
         let inits = state::inits_of(node, desc);
         let body = inits
@@ -42,7 +42,7 @@ impl MakepadComponentCodegen for ShapeCodegen {
 
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
         // The kind, the pen and the brush reach the shader for real
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("Shape").expect("Shape desc");
         let kind = state::fields_of(desc)
             .into_iter()

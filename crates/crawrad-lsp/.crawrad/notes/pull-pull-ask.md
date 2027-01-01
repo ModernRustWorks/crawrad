@@ -7,13 +7,10 @@ author:
 created: 
 title: "Pull::ask"
 tags: []
-signature: "pub fn ask (self : & Arc < Self > , file : & Path , version : i32)"
+signature: "pub fn ask (self : & Arc < Self > , file : & Path)"
 ---
 
-Asks for `file`'s diagnostics at `version` on the reader's thread.
-
-Asks for `file`'s diagnostics at `version`; the answer is handled on
-the reader's thread.
+Asks for `file`'s diagnostics; the reader's thread handles the answer.
 
 # Examples
 
@@ -24,6 +21,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 fn demo(pull: &Arc<Pull>) {
-    pull.ask(Path::new("src/lib.rs"), 1);
+    pull.ask(Path::new("src/lib.rs"));
 }
 ```

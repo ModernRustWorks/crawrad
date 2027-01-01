@@ -170,6 +170,14 @@ impl Breakpoints {
             .map(|(file, lines)| (file.as_path(), lines.iter().copied().collect()))
     }
 
+    /// Every one, as a debugger is told of them when it starts.
+    pub fn for_adapter(&self) -> BTreeMap<PathBuf, Vec<i64>> {
+        let lines = |all: Vec<u32>| all.into_iter().map(i64::from).collect();
+        self.files()
+            .map(|(file, all)| (file.to_path_buf(), lines(all)))
+            .collect()
+    }
+
     #[note("breakpoints-breakpoints-count")]
     pub fn count(&self) -> usize {
         self.by_file.values().map(BTreeSet::len).sum()

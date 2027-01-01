@@ -18,7 +18,7 @@ impl MakepadComponentCodegen for SpeedButtonCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("SpeedButton").expect("SpeedButton desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -26,7 +26,7 @@ impl MakepadComponentCodegen for SpeedButtonCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("SpeedButton").expect("SpeedButton desc");
         let inits = state::inits_of(node, desc);
         let body = inits
@@ -38,7 +38,7 @@ impl MakepadComponentCodegen for SpeedButtonCodegen {
     }
 
     fn emit_sync(&self, doc: &Document, node: &Node, field: &str) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("SpeedButton").expect("SpeedButton desc");
         // On a ToolBar, the bar's Flat and ShowCaptions count too
         let bar = crate::targets::makepad::glyph::tool_bar_of(doc, node)

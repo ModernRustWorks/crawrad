@@ -13,7 +13,7 @@ impl MakepadComponentCodegen for MainMenuCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("MainMenu").expect("MainMenu desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -21,7 +21,7 @@ impl MakepadComponentCodegen for MainMenuCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("MainMenu").expect("MainMenu desc");
         let inits = state::inits_of(node, desc);
         let body = inits
@@ -33,7 +33,7 @@ impl MakepadComponentCodegen for MainMenuCodegen {
     }
 
     fn emit_sync(&self, _doc: &Document, _node: &Node, field: &str) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("MainMenu").expect("MainMenu desc");
         let fields = state::fields_of(desc);
         if fields.is_empty() {
@@ -85,7 +85,7 @@ impl MakepadComponentCodegen for MenuItemCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("MenuItem").expect("MenuItem desc");
         // the linked Action is resolved by the generator, as a Button's
         let body = state::fields_of(desc)
@@ -98,7 +98,7 @@ impl MakepadComponentCodegen for MenuItemCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("MenuItem").expect("MenuItem desc");
         let body = state::inits_of(node, desc)
             .iter()

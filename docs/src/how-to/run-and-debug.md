@@ -14,6 +14,13 @@ To run without the debugger, use **Run Without Debugging**,
 <kbd>Ctrl</kbd>+<kbd>F5</kbd> (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F9</kbd>).
 Breakpoints are ignored.
 
+A **console program** runs in the **Terminal** panel, with the keyboard in it: what
+it writes is there, and it reads what you type. When it ends the terminal waits at
+its prompt; the arrow up brings the line back, and `-- ` after it passes arguments:
+`cargo run -q -p folder_sizes -- C:\work`. With a breakpoint set, it runs under the
+debugger instead, which gives it no keyboard: its last lines are in the **Run and
+Debug** panel, under **Output**.
+
 If the build fails, the errors are listed with their file and line.
 
 ## Stop on a line

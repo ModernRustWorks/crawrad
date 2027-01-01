@@ -86,7 +86,11 @@ fn the_servers_trigger_characters_answer_what_they_should() {
         std_items.iter().any(|l| l.starts_with("collections")),
         "{std_items:?}"
     );
-    assert!(vec_items.iter().any(|l| l == "new"), "{vec_items:?}");
+    // `new` or, from the newer servers, `new()`
+    assert!(
+        vec_items.iter().any(|l| l == "new" || l == "new()"),
+        "{vec_items:?}"
+    );
 
     // A call's `(` (line 6): what does the server answer for the trigger?
     let started = Instant::now();

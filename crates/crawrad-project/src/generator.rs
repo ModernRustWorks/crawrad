@@ -61,6 +61,7 @@
 //! `launcher` that `workspace` calls), and that is the whole bill: no other
 //! sibling is touched, and no framework at all.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -256,7 +257,18 @@ pub fn preview_plan(
     editing: &dyn Fn(&Path) -> Option<String>,
 ) -> Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro> {
     let package = member.map(package_name_in).unwrap_or_else(|| "app".into());
-    plan_with_prepass(member, ir, &package, editing, EmptyHandlers::Remove).1
+    // It is asked each time the Explorer is drawn: the forms that have their files
+    // already have their lines
+    let siblings = Siblings::Needed;
+    plan_covering(
+        member,
+        ir,
+        &package,
+        editing,
+        EmptyHandlers::Remove,
+        siblings,
+    )
+    .1
 }
 
 /// Applies an immediate event-handler rename to the form's unit on disk and any
@@ -280,31 +292,34 @@ pub(crate) fn catalog() -> &'static crawrad_registry::Registry {
     &crate::installed::ide_catalog().catalog
 }
 
-#[note("generator-is-base-of-any")]
-fn is_base_of_any(destination: Option<&Path>, ir: &Document) -> bool {
-    let Some(d) = destination else {
-        return false;
+/// The names the forms of `destination` inherit from. Asked once for the whole
+/// project: asked for each form, all of them would be read as many times as there
+/// are forms.
+fn inherited_names(destination: Option<&Path>) -> BTreeSet<String> {
+    let dirs = destination.map(|d| [d.to_path_buf(), d.join("src")]);
+    let entries = dirs
+        .into_iter()
+        .flatten()
+        .filter_map(|dir| dir.read_dir().ok());
+    let inherited = |path: PathBuf| {
+        let is_form = path.extension().is_some_and(|ext| ext == "crawform");
+        let text = is_form.then(|| std::fs::read_to_string(&path).ok())??;
+        // Most inherit from none: only one that says so is read whole
+        let doc = text
+            .contains("\"inherits\"")
+            .then(|| Document::from_json(&text));
+        doc?.ok()?.inherits().map(str::to_string)
     };
-    let Some(root) = ir.node(&ir.root) else {
-        return false;
-    };
-    let my_name = root.name();
-    let dirs = [d.to_path_buf(), d.join("src")];
-    for dir in &dirs {
-        let Ok(entries) = std::fs::read_dir(dir) else {
-            continue;
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.extension().is_some_and(|ext| ext == "crawform")
-                && let Ok(other_doc) = Document::load(&path)
-                && other_doc.inherits() == Some(my_name)
-            {
-                return true;
-            }
-        }
-    }
-    false
+    let files = entries
+        .flat_map(|dir| dir.flatten())
+        .map(|entry| entry.path());
+    files.filter_map(inherited).collect()
+}
+
+/// Whether another form inherits from the one `ir` is.
+fn is_base(inherited: &BTreeSet<String>, ir: &Document) -> bool {
+    let root = ir.node(&ir.root);
+    root.is_some_and(|root| inherited.contains(root.name()))
 }
 
 #[note("generator-plan-for")]
@@ -374,6 +389,16 @@ pub enum EmptyHandlers {
     Keep,
 }
 
+/// Which of the other forms of the project a plan writes again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Siblings {
+    /// All whose generated code is not what this CrawRAD writes.
+    All,
+    /// Those the program cannot do without: one with a file missing, and the one that
+    /// starts it.
+    Needed,
+}
+
 #[note("generator-plan-with-prepass")]
 pub fn plan_with_prepass(
     destination: Option<&Path>,
@@ -381,12 +406,28 @@ pub fn plan_with_prepass(
     package: &str,
     editing: &dyn Fn(&Path) -> Option<String>,
     empty: EmptyHandlers,
-) -> (
+) -> Covering {
+    plan_covering(destination, ir, package, editing, empty, Siblings::All)
+}
+
+/// What [`plan_with_prepass`] answers: the links that expired, the files or why there are none,
+/// and the forms that keep the code they had.
+pub type Covering = (
     Vec<crawrad_codegen::Desligamento>,
     Result<Vec<crawrad_codegen::Arquivo>, crawrad_codegen::Erro>,
     Vec<String>,
-) {
-    let is_base = is_base_of_any(destination, ir);
+);
+
+fn plan_covering(
+    destination: Option<&Path>,
+    ir: &Document,
+    package: &str,
+    editing: &dyn Fn(&Path) -> Option<String>,
+    empty: EmptyHandlers,
+    siblings: Siblings,
+) -> Covering {
+    let inherited = inherited_names(destination);
+    let is_base = is_base(&inherited, ir);
     let bases = load_bases(destination, ir);
     let current_form = ir
         .node(&ir.root)
@@ -470,7 +511,12 @@ pub fn plan_with_prepass(
         current_form.as_deref(),
     ) {
         (Ok(mut f), Some(d), Some(pf), Some(cur)) if pf.forms.len() > 1 => {
-            match complete_sibling_forms(d, package, pf, cur, main_doc.as_ref(), &mut f) {
+            match complete_sibling_forms(
+                (d, package),
+                (pf, cur, main_doc.as_ref()),
+                (&inherited, siblings),
+                &mut f,
+            ) {
                 Ok(kept) => {
                     left = kept;
                     Ok(with_project_locales(destination, f))
@@ -492,11 +538,13 @@ pub fn plan_with_prepass(
 /// keeps the file it has, for the form being edited is not to blame: the answer
 /// says which ones, and why.
 fn complete_sibling_forms(
-    dir: &Path,
-    package: &str,
-    project_forms: &crawrad_codegen::ProjectForms,
-    current_form: &str,
-    main_doc: Option<&Document>,
+    (dir, package): (&Path, &str),
+    (project_forms, current_form, main_doc): (
+        &crawrad_codegen::ProjectForms,
+        &str,
+        Option<&Document>,
+    ),
+    (inherited, siblings): (&BTreeSet<String>, Siblings),
     files: &mut Vec<crawrad_codegen::Arquivo>,
 ) -> Result<Vec<String>, crawrad_codegen::Erro> {
     use crawrad_codegen::Gerador as _;
@@ -533,6 +581,9 @@ fn complete_sibling_forms(
         };
 
         let needed = missing_designer || missing_user || makepad_refresh;
+        if !needed && siblings == Siblings::Needed {
+            continue;
+        }
         let form_path = dir.join("src").join(format!("{other}.crawform"));
         let other_doc = match Document::load(&form_path) {
             Ok(doc) => doc,
@@ -546,7 +597,7 @@ fn complete_sibling_forms(
                 )));
             }
         };
-        let other_is_base = is_base_of_any(Some(dir), &other_doc);
+        let other_is_base = is_base(inherited, &other_doc);
         let other_bases = load_bases(Some(dir), &other_doc);
         let other_files = match generator.generate_for_project(
             &other_doc,

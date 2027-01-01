@@ -97,9 +97,30 @@ pub struct TerminalView {
     /// Where the grid starts, from the last draw: a press is read in cells.
     #[rust]
     origin: DVec2,
-    /// The clicks of the press in progress, and whether it dragged.
     #[rust]
-    press: (u32, bool),
+    press: Press,
+}
+
+/// The press in progress: its clicks, the cell it began in, and whether it left it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Press {
+    pub clicks: u32,
+    pub cell: (usize, usize),
+    pub dragged: bool,
+}
+
+impl Press {
+    /// The pointer is over `cell`: answers whether that extends the selection. A hand is
+    /// never still, and a click that trembled inside its cell left it selected.
+    pub fn moved_to(&mut self, cell: (usize, usize)) -> bool {
+        self.dragged |= cell != self.cell;
+        self.dragged
+    }
+
+    /// A plain click, which selects nothing.
+    pub fn is_plain_click(self) -> bool {
+        self.clicks == 1 && !self.dragged
+    }
 }
 
 impl Widget for TerminalView {
@@ -119,8 +140,12 @@ impl Widget for TerminalView {
         match event.hits(cx, self.area) {
             Hit::FingerDown(fe) => {
                 cx.set_key_focus(self.area);
-                self.press = (fe.tap_count, false);
                 if let Some((row, column)) = cell_of(fe.abs - self.origin, self.cell) {
+                    self.press = Press {
+                        clicks: fe.tap_count,
+                        cell: (row, column),
+                        dragged: false,
+                    };
                     let line = row as i32 - self.above as i32;
                     let (clicks, block) = (fe.tap_count, fe.modifiers.alt);
                     act(
@@ -136,14 +161,15 @@ impl Widget for TerminalView {
                 }
             }
             Hit::FingerMove(fe) => {
-                self.press.1 = true;
-                if let Some((row, column)) = cell_of(fe.abs - self.origin, self.cell) {
+                if let Some((row, column)) = cell_of(fe.abs - self.origin, self.cell)
+                    && self.press.moved_to((row, column))
+                {
                     let line = row as i32 - self.above as i32;
                     act(cx, self, TermGesture::Extend { line, column });
                 }
             }
             // a plain click selects nothing
-            Hit::FingerUp(_) if self.press == (1, false) => act(cx, self, TermGesture::Clear),
+            Hit::FingerUp(_) if self.press.is_plain_click() => act(cx, self, TermGesture::Clear),
             Hit::KeyFocus(_) => {
                 self.focused = true;
                 self.area.redraw(cx);

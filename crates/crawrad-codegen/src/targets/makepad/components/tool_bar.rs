@@ -34,7 +34,7 @@ impl MakepadComponentCodegen for ToolBarCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ToolBar").expect("ToolBar desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -42,7 +42,7 @@ impl MakepadComponentCodegen for ToolBarCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ToolBar").expect("ToolBar desc");
         let inits = state::inits_of(node, desc);
         let body = inits
@@ -58,7 +58,7 @@ impl MakepadComponentCodegen for ToolBarCodegen {
 
     fn emit_sync(&self, _doc: &Document, node: &Node, field: &str) -> String {
         let is_app_bar = is_app_bar(node);
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ToolBar").expect("ToolBar desc");
         let fields = state::fields_of(desc);
         if fields.is_empty() {

@@ -448,3 +448,11 @@ fn every_builtin_has_no_inherits() {
         );
     }
 }
+
+/// The generator asks for the catalogue for each component of a form.
+#[test]
+fn who_only_reads_gets_the_same_catalogue_every_time() {
+    assert!(std::ptr::eq(Registry::shared(), Registry::shared()));
+    let classes = |of: &Registry| of.all().map(|one| one.class).collect::<Vec<_>>().join(" ");
+    assert_eq!(classes(Registry::shared()), classes(&Registry::builtin()));
+}

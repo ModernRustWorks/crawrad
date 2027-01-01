@@ -315,6 +315,10 @@ pub fn group_tree(root: &Path, document: Option<&Path>) -> Vec<MemberNode> {
 
 #[note("explorer-model-same-location")]
 pub fn same_location(a: &Path, b: &Path) -> bool {
+    // The same words are the same place, without asking the disk
+    if a == b {
+        return true;
+    }
     match (a.canonicalize(), b.canonicalize()) {
         (Ok(x), Ok(y)) => x == y,
         _ => a == b,

@@ -16,6 +16,10 @@ The Explorer preview's plan for the document of `member` (#59): the plan
 `Generate` makes, with a file that has unsaved edits judged by its text
 on screen (`editing`), because the preview may not write the editor.
 
+It leaves out the forms that have their files already, whose generated code
+`Generate` may bring up to date: the Explorer shows them as they are on disk,
+and it asks each time it is drawn.
+
 # Errors
 
 Returns [`crawrad_codegen::Erro`] if plan generation fails.

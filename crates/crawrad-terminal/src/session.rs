@@ -9,6 +9,26 @@ pub enum ShellType {
 }
 
 impl ShellType {
+    /// The shell this machine surely has: the one a new terminal opens with.
+    ///
+    /// Off Windows PowerShell is a rare guest, and a new terminal that asked for it
+    /// opened on an error.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use crawrad_terminal::ShellType;
+    /// let own = if cfg!(windows) { "pwsh" } else { "bash" };
+    /// assert_eq!(ShellType::here().display_name(), own);
+    /// ```
+    pub fn here() -> Self {
+        if cfg!(windows) {
+            Self::Pwsh
+        } else {
+            Self::GitBash
+        }
+    }
+
     pub const ALL: &'static [Self] = &[Self::Cmd, Self::Pwsh, Self::Wsl, Self::GitBash];
     /// The shells in the order the terminal's menu offers them (#257).
     pub const MENU: [Self; 4] = [Self::Pwsh, Self::Cmd, Self::Wsl, Self::GitBash];
@@ -18,7 +38,8 @@ impl ShellType {
             Self::Cmd => "cmd",
             Self::Pwsh => "pwsh",
             Self::Wsl => "wsl",
-            Self::GitBash => "git-bash",
+            Self::GitBash if cfg!(windows) => "git-bash",
+            Self::GitBash => "bash",
         }
     }
 
