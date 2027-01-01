@@ -62,7 +62,7 @@ fn marca_de_evento(componente: &str, evento: &str) -> String {
 
 #[note("targets-egui-stubs-todos-os-eventos")]
 pub fn todos_os_eventos() -> Vec<&'static str> {
-    let reg = crawrad_registry::Registry::builtin();
+    let reg = crawrad_registry::Registry::shared();
     let mut evs: Vec<&'static str> = reg
         .all()
         .flat_map(|d| d.events.iter().map(|e| e.name))
@@ -73,7 +73,7 @@ pub fn todos_os_eventos() -> Vec<&'static str> {
 }
 
 pub fn eh_evento_conhecido(evento: &str) -> bool {
-    let reg = crawrad_registry::Registry::builtin();
+    let reg = crawrad_registry::Registry::shared();
 
     reg.all().any(|c| c.events.iter().any(|e| e.name == evento))
 }

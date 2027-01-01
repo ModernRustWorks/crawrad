@@ -23,11 +23,8 @@ live_design! {
     // A cell / box: rounded box filled with `color` and outlined with `border_color`
     pub DrawListCell = {{DrawListCell}} {
         fn pixel(self) -> vec4 {
-            let sdf = Sdf2d::viewport(self.pos * self.rect_size);
-            sdf.box(0.5, 0.5, self.rect_size.x - 1.0, self.rect_size.y - 1.0, self.radius);
-            sdf.fill_keep(self.color);
-            sdf.stroke(self.border_color, 1.0);
-            return sdf.result;
+            let at = self.pos * self.rect_size;
+            return CrawradCorners::boxed(at, self.rect_size, self.radius * 2.0, 1.0, self.color, self.border_color);
         }
     }
 

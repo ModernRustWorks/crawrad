@@ -22,18 +22,7 @@ live_design! {
             instance border_color: (CRAWRAD_COLOR_CHROME_BORDER)
             fn pixel(self) -> vec4 {
                 let at = self.pos * self.rect_size;
-                let edge = self.edge_width;
-                let shape = CrawradCorners::cover(at, self.rect_size, self.border_radius);
-                let fill = Pal::premul(self.color);
-                if edge < 0.01 {
-                    return fill * shape;
-                }
-                let inside = CrawradCorners::cover(
-                    at - vec2(edge, edge),
-                    self.rect_size - vec2(edge, edge) * 2.0,
-                    max(self.border_radius - edge, 0.0)
-                );
-                return mix(Pal::premul(self.border_color), fill, inside) * shape;
+                return CrawradCorners::boxed(at, self.rect_size, self.border_radius, self.edge_width, self.color, self.border_color);
             }
         }
         // empty until a form is shown in the panel; below the panel's controls

@@ -487,7 +487,7 @@ live_design! {
 
             display_vis = <View> {
                 width: Fit, height: Fit
-                display = <TextInput> {
+                display = <CrawradTextField> {
                     margin: {left: 12, top: 12}
                     width: 240, height: 40
                     padding: { top: 7.9, bottom: 0.0, left: 6.0, right: 6.0 }

@@ -336,6 +336,9 @@ impl<'a> Line<'a> {
         }
     }
 
+    /// The row and the column of `byte_index`. Whoever asks may have kept the place from
+    /// before the line was changed: past the end, it is the end; inside a character, where
+    /// the character starts.
     pub fn logical_to_grid_position(
         &self,
         byte_index: usize,
@@ -354,10 +357,13 @@ impl<'a> Line<'a> {
                     text,
                 } => {
                     for grapheme in text.graphemes() {
-                        if current_byte_index == byte_index && affinity == Affinity::After {
+                        let next = current_byte_index + grapheme.len();
+                        let inside = (current_byte_index + 1..next).contains(&byte_index);
+                        if inside || current_byte_index == byte_index && affinity == Affinity::After
+                        {
                             return (current_row_index, current_column_index);
                         }
-                        current_byte_index += grapheme.len();
+                        current_byte_index = next;
                         current_column_index += grapheme.column_count();
                         if current_byte_index == byte_index && affinity == Affinity::Before {
                             return (current_row_index, current_column_index);
@@ -379,12 +385,10 @@ impl<'a> Line<'a> {
                 }
             }
         }
-        if current_byte_index == byte_index && affinity == Affinity::After {
-            return (current_row_index, current_column_index);
-        }
-        panic!()
+        (current_row_index, current_column_index)
     }
 
+    /// The byte at a row and a column; past the last row, the end of the line.
     pub fn grid_to_logical_position(
         &self,
         row_index: usize,
@@ -434,10 +438,7 @@ impl<'a> Line<'a> {
                 }
             }
         }
-        if current_row_index == row_index {
-            return (current_byte_index, Affinity::After);
-        }
-        panic!()
+        (current_byte_index, Affinity::After)
     }
 
     pub fn grid_to_normalized_position(&self, row_index: usize, column_index: usize) -> (f64, f64) {

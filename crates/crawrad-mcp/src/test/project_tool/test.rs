@@ -2,7 +2,7 @@
 
 use super::{
     create_args, create_form, created, delete_file, file_created_result, get_dependencies,
-    get_tree, open_file_result, workspace_info_answer,
+    get_tree, new_file_path, open_file_result, workspace_info_answer,
 };
 use crate::protocol::{ToolCallResult, ToolContent};
 use serde_json::{Value, json};
@@ -235,5 +235,26 @@ fn project_open_on_a_manifest_opens_its_folder_and_says_so() {
         panic!("expected text content");
     };
     assert!(text.contains("in the code editor"), "{text}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// `src/view.rs` made a second `src` beside the project, which no crate compiles.
+#[test]
+fn a_new_file_goes_into_the_project_that_has_its_folder() {
+    let root = scratch("new_file");
+    let member = root.join("app");
+    std::fs::create_dir_all(member.join("src")).unwrap();
+    let at = |path: &str| new_file_path(path, Some(&root), Some(&member));
+    assert_eq!(at("src/view.rs"), member.join("src/view.rs"));
+    assert_eq!(at("src/new/part.rs"), member.join("src/new/part.rs"));
+    assert_eq!(at("app/src/view.rs"), root.join("app/src/view.rs"));
+    // Nothing says these belong to the project
+    assert_eq!(at("notes.md"), root.join("notes.md"));
+    assert_eq!(at("docs/notes.md"), root.join("docs/notes.md"));
+    // A folder the workspace has too is the workspace's
+    std::fs::create_dir_all(root.join("src")).unwrap();
+    assert_eq!(at("src/view.rs"), root.join("src/view.rs"));
+    let alone = new_file_path("src/view.rs", Some(&member), Some(&member));
+    assert_eq!(alone, member.join("src/view.rs"));
     let _ = std::fs::remove_dir_all(&root);
 }

@@ -6,7 +6,7 @@ use crawrad_note::note;
 
 #[note("targets-egui-layout-e-visual")]
 pub fn e_visual(class: &str) -> bool {
-    if let Some(desc) = crawrad_registry::Registry::builtin().get(class) {
+    if let Some(desc) = crawrad_registry::Registry::shared().get(class) {
         return desc.visual;
     }
     !matches!(class, "ActionList" | "Action" | "ImageList" | "Timer")
@@ -14,7 +14,7 @@ pub fn e_visual(class: &str) -> bool {
 
 #[note("targets-egui-layout-emitido")]
 pub fn emitido(class: &str) -> bool {
-    crawrad_registry::Registry::builtin()
+    crawrad_registry::Registry::shared()
         .get(class)
         .is_none_or(|d| d.emits_code)
 }
