@@ -1059,6 +1059,8 @@ const WITHOUT_DOCUMENT: &[&str] = &[
     "help.welcome",
     // Checking the machine for Rust and its build tools speaks of the machine, not the form.
     "help.environment",
+    // A demo is what someone with nothing open yet wants to see.
+    "help.demos",
     // About speaks of the IDE itself, never of the open form.
     "help.about",
     // WHICH AGENT the chat talks to, with which model, is about the chat

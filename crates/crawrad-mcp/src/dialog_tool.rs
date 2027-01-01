@@ -262,6 +262,9 @@ pub fn done(op: &DialogOp, dialog: &str, driven: Result<(), &str>) -> Answer {
             DialogOp::Pick { label, .. } if code == "unknown-item" => {
                 format!("'{label}' is not an item of drop-down '{control}' in dialog '{dialog}'.")
             }
+            _ if code == "disabled-control" => format!(
+                "Control '{control}' is greyed out in dialog '{dialog}': the dialog has nothing for it to act on now."
+            ),
             _ => format!(
                 "Control '{control}' is not on screen in dialog '{dialog}': show its page first."
             ),

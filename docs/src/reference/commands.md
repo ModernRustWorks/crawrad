@@ -223,6 +223,7 @@ This page is generated from the command catalogue: every command the IDE offers,
 | Command | Shortcut | Classic keymap | What it does | Id |
 |---|---|---|---|---|
 | Welcome Page | — | — | Show the welcome page — templates and recent folders | `help.welcome` |
+| Demos... | — | — | Finished programs made in this IDE: see one and open a copy of it | `help.demos` |
 | Check Environment... | — | — | Check the Rust toolchain and build tools this IDE needs | `help.environment` |
 | About CrawRAD... | — | — | What this IDE is: version, licence, home page, and the machine | `help.about` |
 

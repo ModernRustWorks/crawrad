@@ -96,6 +96,7 @@ impl IdeApp {
         self.draw_build(cx);
         self.draw_shrink(cx);
         self.draw_save_template(cx);
+        self.draw_demos(cx);
         self.draw_permission(cx);
         self.draw_templates(cx);
         self.draw_find_replace(cx);

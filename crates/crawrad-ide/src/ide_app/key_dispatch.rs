@@ -41,6 +41,7 @@ impl IdeApp {
                 || self.nota_dialog_aberta
                 || self.shrink_dialog.is_some()
                 || self.save_template.is_some()
+                || self.demos.is_some()
                 || self.component_rename.is_some()
                 || self.clone_repo.is_some()
             {

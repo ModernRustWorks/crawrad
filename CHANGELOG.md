@@ -4,9 +4,12 @@ Notable changes to CrawRAD. Each entry links the issue that tracks it.
 
 ## Unreleased
 
-- An agent lists the finished programs of
-  [crawrad-demos](https://github.com/ModernRustWorks/crawrad-demos) and copies one to a
-  project of its own: `demos.list` and `demos.copy` (#610).
+- **Demos**, in the Help menu and on the Welcome page: the finished programs of
+  [crawrad-demos](https://github.com/ModernRustWorks/crawrad-demos) with their pictures, by
+  group and with a search. **Open demo** makes a copy that is a project of your own. An agent
+  does the same with `demos.list` and `demos.copy` (#610).
+- An agent also reads and presses the rows of the lists of New Project, Project Options and
+  Save as Template.
 
 ## 1.0.0 — draw the screen, write the Rust, publish the program
 

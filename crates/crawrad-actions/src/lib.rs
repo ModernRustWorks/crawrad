@@ -1150,6 +1150,8 @@ pub enum ViewEffect {
     ManageTemplates,
     /// Save open project as a reusable template — `Project ▸ Save as Template…`.
     SaveAsTemplate,
+    /// The finished programs of `crawrad-demos` — `Help ▸ Demos…`.
+    Demos,
 }
 
 #[note("notekindchoice")]
@@ -4086,6 +4088,17 @@ fn base_catalogue() -> Vec<Action> {
             ..Effect::none()
         },
     });
+
+    v.push(plain_action(
+        [
+            "help.demos",
+            "Demos...",
+            "Finished programs made in this IDE: see one and open a copy of it",
+            "Help",
+        ],
+        &[],
+        |_| dialog_effect(ViewEffect::Demos),
+    ));
 
     v.push(Action {
         id: "help.environment",

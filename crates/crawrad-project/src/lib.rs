@@ -25,6 +25,7 @@ pub mod creation;
 pub mod custom_templates;
 pub mod debugger_files;
 pub mod demos;
+pub mod demos_screen;
 pub mod desktop;
 pub mod desktop_publish;
 pub mod diagnostics_model;

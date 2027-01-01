@@ -85,6 +85,7 @@ impl IdeApp {
             Some(Click::OpenFolder) => self.execute_action(cx, "project.open_folder"),
             Some(Click::Clone) => self.execute_action(cx, "scm.clone"),
             Some(Click::OpenForm) => self.execute_action(cx, "file.open_form"),
+            Some(Click::Demos) => self.execute_action(cx, "help.demos"),
             Some(Click::Open(i)) => {
                 if let Some(f) = folder(i, self) {
                     let path = crawrad_actions::Args::text("path", f);

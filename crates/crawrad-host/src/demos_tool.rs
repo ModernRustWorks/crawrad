@@ -65,7 +65,7 @@ fn entry(cache: &Path, demo: &Demo) -> Value {
         "about": demo.about,
         "shows": demo.shows,
         "runs_on": demo.runs_on,
-        "source": format!("{}/tree/main/{}", demos::DEMOS_URL, demo.folder),
+        "source": demos::source(demo),
         "picture": cache.join(&demo.picture).display().to_string(),
     })
 }

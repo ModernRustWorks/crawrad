@@ -11,6 +11,7 @@ live_design! {
     use makepad_code_editor::lints_view::*;
     use makepad_code_editor::options_wizard_view::*;
     use makepad_code_editor::save_template_view::*;
+    use makepad_code_editor::demos_view::*;
 
     // New Inherited Form: the base on the left, the new
     // form's name on the right, under a preview of the base.
@@ -750,6 +751,7 @@ live_design! {
     pub CrawradPoChipButton = <CrawradButton> { padding: { left: 6.0, right: 6.0, top: 3.0, bottom: 3.0 }, draw_bg: { color: (CRAWRAD_LOG_FILL), color_hover: (CRAWRAD_LOG_FILL), color_focus: (CRAWRAD_LOG_FILL), border_color_1: (CRAWRAD_LOG_BORDER), border_color_2: (CRAWRAD_LOG_BORDER), border_color_1_hover: (CRAWRAD_LOG_TEXT), border_color_2_hover: (CRAWRAD_LOG_TEXT), border_color_1_focus: (CRAWRAD_LOG_BORDER), border_color_2_focus: (CRAWRAD_LOG_BORDER) }, draw_text: { color: (CRAWRAD_LOG_TEXT), color_hover: (CRAWRAD_LOG_TEXT), color_focus: (CRAWRAD_LOG_TEXT), text_style: <THEME_FONT_CODE> { font_size: 8.5 } } }
     pub CrawradPoStep = <CrawradFieldRow> { n = <CrawradLabelMuted> { width: 20.0, text: "" } what = <CrawradMonoLabel> { width: 250.0, text: "" } why = <CrawradLabelMuted> { text: "" } }
     pub CrawradSaveTemplateDialog = <CrawradDialogVeil> { dlg = <SaveTemplateView> {} }
+    pub CrawradDemosDialog = <CrawradDialogVeil> { dlg = <DemosView> {} }
     pub CrawradProjectOptionsDialog = <CrawradDialogVeil> { dlg = <CrawradDialog> { width: (CRAWRAD_OPTIONS_DLG_L), height: Fit,
         <CrawradDialogTitleBar> { popt_title = <CrawradDialogTitle> { text: "Project Options" } <CrawradFiller> {} popt_close = <CrawradCloseButton> {} }
         <CrawradDialogBody> { height: 560.0, flow: Right, spacing: (CRAWRAD_ESPACO_L)

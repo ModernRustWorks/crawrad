@@ -14,6 +14,7 @@
 # How-to guides
 
 - [Getting one task done](how-to/README.md)
+  - [Open a finished program](how-to/demos.md)
   - [Configure the columns of a Grid](how-to/grid-columns.md)
   - [Work with the records of a Dataset](how-to/work-with-a-dataset.md)
   - [Show real rows in the Designer](how-to/design-time-rows.md)

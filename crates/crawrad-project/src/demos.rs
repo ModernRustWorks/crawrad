@@ -2,6 +2,7 @@
 //! and a copy of one of them as a project of the person.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use serde::Deserialize;
 
@@ -79,6 +80,11 @@ pub fn parse(text: &str) -> Result<Vec<Demo>, String> {
     Ok(index.demo)
 }
 
+/// Where the source of `demo` is read, in the browser.
+pub fn source(demo: &Demo) -> String {
+    format!("{DEMOS_URL}/tree/main/{}", demo.folder)
+}
+
 /// The list brought last time, with no network.
 pub fn saved(cache: &Path) -> Result<Vec<Demo>, String> {
     let index = cache.join(INDEX_FILE);
@@ -90,7 +96,10 @@ pub fn saved(cache: &Path) -> Result<Vec<Demo>, String> {
 /// Brings the demos of `tag` from `url` into `cache`. What was there is only replaced by a
 /// list that was read.
 pub fn bring(cache: &Path, url: &str, tag: &str) -> Result<Brought, String> {
-    let incoming = cache.with_extension(format!("incoming-{}", std::process::id()));
+    // The screen and an agent can ask at the same time: each fetch has a folder of its own.
+    static FETCHES: AtomicU32 = AtomicU32::new(0);
+    let fetch = FETCHES.fetch_add(1, Ordering::Relaxed);
+    let incoming = cache.with_extension(format!("incoming-{}-{fetch}", std::process::id()));
     let _guard = TempDirGuard(incoming.clone());
     clear(&incoming)?;
     if let Some(parent) = cache.parent() {

@@ -249,6 +249,17 @@ impl CrawradFormCardRef {
         }
     }
 
+    /// The colours of a card that is the one chosen, or of one that is not.
+    pub fn set_picked(&self, cx: &mut Cx, picked: bool) {
+        let (fill, border) = if picked {
+            ([0.125, 0.173, 0.259], [0.871, 0.353, 0.169])
+        } else {
+            ([0.094, 0.133, 0.196], [0.137, 0.184, 0.259])
+        };
+        let ink = |[r, g, b]: [f32; 3]| vec4(r, g, b, 1.0);
+        self.set_colors(cx, ink(fill), ink(border));
+    }
+
     #[crawrad_note::note("card-crawformcardref-clicked")]
     pub fn clicked(&self, actions: &Actions) -> bool {
         let uid = self.widget_uid();

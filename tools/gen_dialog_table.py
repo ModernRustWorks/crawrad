@@ -111,6 +111,11 @@ def shell_templates():
             text = open(os.path.join(SHELL, folder, f), encoding='utf-8').read()
             for m in re.finditer(r'\n\s*(?:pub )?(Crawrad\w+|\w+Row) = <\w+> \{', text):
                 found.setdefault(m.group(1), body_at(text, m.end() - 1))
+    for f in sorted(os.listdir(WIDGETS)):
+        if f.endswith('.rs'):
+            text = open(os.path.join(WIDGETS, f), encoding='utf-8').read()
+            for m in re.finditer(r'\n    (?:pub )?([A-Z]\w+) = <\w+> \{', text):
+                found.setdefault(m.group(1), body_at(text, m.end() - 1))
     return found
 
 
@@ -118,6 +123,8 @@ def row_kind_of(ty):
     """As `kind_of`, with the two that only a row has: its click and a group's name."""
     if ty.startswith('CrawradListRow'):
         return 'Button'
+    if ty in ('CheckText', 'CheckMuted'):
+        return 'Label'
     return 'Label' if ty.endswith('Label') else kind_of(ty.replace('ItemsRow', 'View'))
 
 
@@ -135,13 +142,16 @@ def row_controls(block, templates, prefix, into):
 def lists():
     """The lists of every dialog, the ones written by hand too."""
     main = open(os.path.join(SHELL, 'dsl_main.rs'), encoding='utf-8').read()
-    templates = shell_templates()
+    templates, views = shell_templates(), widget_blocks()
     for instance, template in re.findall(r'\b([a-z_]+_dialog) = <(Crawrad[A-Za-z]+Dialog)>', main):
         block = templates.get(template, '')
+        # A list that lives in the widget the dialog is made of
+        block += ''.join(views.get(ty, '') for ty in re.findall(r'<([A-Z]\w*View)>', block))
         for m in LIST.finditer(block):
             controls = []
             row_controls(body_at(block, m.end() - 1), templates, '', controls)
-            yield instance, m.group(1), controls
+            if controls:
+                yield instance, m.group(1), controls
 
 
 def named_controls(block, into):

@@ -14,7 +14,8 @@ Presses the button at `path` under `root`.
 
 # Errors
 
-`hidden-control` when the control was not drawn on screen.
+`hidden-control` when the control was not drawn on screen, and
+`disabled-control` when it is grey: a click on it would do nothing.
 
 # Examples
 

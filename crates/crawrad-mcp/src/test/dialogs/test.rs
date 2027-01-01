@@ -313,7 +313,18 @@ fn every_list_of_a_dialog_is_in_the_table_and_its_parts_exist() {
         let texts = files.filter_map(|e| std::fs::read_to_string(e.ok()?.path()).ok());
         texts.collect()
     };
-    let dialogs = read("dialogs/dsl");
+    let mut dialogs = read("dialogs/dsl");
+    // And the lists inside the widgets that some dialogs are made of.
+    let widgets = concat!(env!("CARGO_MANIFEST_DIR"), "/../makepad-code-editor/src");
+    for file in std::fs::read_dir(widgets).expect("the widgets") {
+        let text = std::fs::read_to_string(file.expect("a file").path()).unwrap_or_default();
+        let made_of = |view: &str| dialogs.contains(&format!("<{view}>"));
+        let mut views = text.split("pub struct ").skip(1);
+        let mut views = views.by_ref().filter_map(|s| s.split_whitespace().next());
+        if views.any(|view| view.ends_with("View") && made_of(view)) {
+            dialogs += &text;
+        }
+    }
     let mut drawn: Vec<&str> = dialogs
         .match_indices(LIST)
         .map(|(at, _)| {
@@ -322,6 +333,8 @@ fn every_list_of_a_dialog_is_in_the_table_and_its_parts_exist() {
                 .next()
                 .expect("a name")
         })
+        // Its rows are only painted: there is no control in them to read or press.
+        .filter(|name| *name != "bld_size_list")
         .collect();
     let lists = crate::dialogs_table::LISTS;
     let mut told: Vec<&str> = lists.iter().map(|l| l.name).collect();
@@ -517,8 +530,8 @@ fn every_dialog_has_a_distinct_root() {
     // written down rather than counted. Thirty-two since #303 added
     // `save_template`, thirty-three since the Explorer's `name` dialog
     // (New File, New Folder, Rename and Delete ask in it), thirty-four
-    // since Clone Repository (#350).
-    assert_eq!(roots.len(), 34);
+    // since Clone Repository (#350), thirty-five since Demos (#610).
+    assert_eq!(roots.len(), 35);
 }
 
 /// **Every dialog the shell declares has a row in the table.**

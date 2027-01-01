@@ -164,6 +164,7 @@ impl IdeApp {
         self.focus_rename(cx);
         self.focus_name_prompt(cx);
         self.follow_clone(cx);
+        self.follow_demos(cx);
         self.follow_agent_install(cx);
         self.follow_live_agent(cx);
         if self.status != said {

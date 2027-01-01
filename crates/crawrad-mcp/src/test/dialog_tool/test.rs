@@ -467,6 +467,21 @@ fn done_refuses_a_control_that_is_not_on_screen() {
     );
 }
 
+#[test]
+fn done_refuses_a_button_that_is_greyed_out() {
+    let press = DialogOp::Press {
+        control: "dem_open".into(),
+    };
+    let (res, outcome) = done(&press, "demos", Err("disabled-control"));
+    assert_eq!(outcome, "error");
+    let (code, msg) = refusal_code_and_message((res, outcome));
+    assert_eq!(code, json!("disabled-control"));
+    assert_eq!(
+        msg,
+        "Control 'dem_open' is greyed out in dialog 'demos': the dialog has nothing for it to act on now."
+    );
+}
+
 /// **A button that asks for a path is pressed with one**: the window it opens for a person
 /// is not one an agent sees. And the table names buttons that are there.
 #[test]

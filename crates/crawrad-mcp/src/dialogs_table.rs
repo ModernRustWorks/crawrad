@@ -557,8 +557,27 @@ pub const SAVE_TEMPLATE: DialogSpec = DialogSpec {
     ],
 };
 
+#[note("dialogs-table-demos")]
+pub const DEMOS: DialogSpec = DialogSpec {
+    name: "demos",
+    root: ["demos_dialog", "dlg"],
+    controls: &[
+        one("dem_search", ControlKind::Text),
+        one("dem_close", ControlKind::Button),
+        one("dem_nothing", ControlKind::Label),
+        one("dem_retry", ControlKind::Button),
+        one("dem_name", ControlKind::Label),
+        one("dem_folder", ControlKind::Text),
+        one("dem_browse", ControlKind::Button),
+        one("dem_source", ControlKind::Button),
+        one("dem_open", ControlKind::Button),
+        one("dem_cancel", ControlKind::Button),
+        one("dem_line", ControlKind::Label),
+    ],
+};
+
 #[note("dialogs-table-generated")]
-pub const GENERATED: [DialogSpec; 30] = [
+pub const GENERATED: [DialogSpec; 31] = [
     ITEMS,
     LINES,
     RENAME,
@@ -589,6 +608,7 @@ pub const GENERATED: [DialogSpec; 30] = [
     PERMISSION,
     TEMPLATES,
     SAVE_TEMPLATE,
+    DEMOS,
 ];
 
 /// The lists drawn row by row, with what each row has.
@@ -702,6 +722,50 @@ pub const LISTS: &[ListSpec] = &[
         ],
     },
     ListSpec {
+        root: "project_options_dialog",
+        name: "list",
+        controls: &[one("remove", ControlKind::Button)],
+    },
+    ListSpec {
+        root: "newproject_dialog",
+        name: "list",
+        controls: &[
+            one("name", ControlKind::Label),
+            one("category", ControlKind::Label),
+            one("description", ControlKind::Label),
+            one("hit", ControlKind::Button),
+            one("remove", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "newproject_dialog",
+        name: "gallery",
+        controls: &[
+            one("name", ControlKind::Label),
+            one("category", ControlKind::Label),
+            one("description", ControlKind::Label),
+            one("install", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "newproject_dialog",
+        name: "questions",
+        controls: &[
+            one("prompt", ControlKind::Label),
+            one("hint", ControlKind::Label),
+            one("answer", ControlKind::Text),
+        ],
+    },
+    ListSpec {
+        root: "newproject_dialog",
+        name: "steps",
+        controls: &[
+            one("title", ControlKind::Label),
+            one("chosen", ControlKind::Label),
+            one("hit", ControlKind::Button),
+        ],
+    },
+    ListSpec {
         root: "icons_dialog",
         name: "ic_list",
         controls: &[
@@ -747,6 +811,44 @@ pub const LISTS: &[ListSpec] = &[
             one("trigger", ControlKind::Label),
             one("description", ControlKind::Label),
             one("alvo", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "save_template_dialog",
+        name: "rows_list",
+        controls: &[
+            one("tick", ControlKind::Check),
+            one("ph", ControlKind::Text),
+            one("prompt", ControlKind::Text),
+        ],
+    },
+    ListSpec {
+        root: "save_template_dialog",
+        name: "msg_list",
+        controls: &[
+            one("verb", ControlKind::Label),
+            one("text", ControlKind::Label),
+        ],
+    },
+    ListSpec {
+        root: "demos_dialog",
+        name: "dem_groups",
+        controls: &[
+            one("name", ControlKind::Label),
+            one("count", ControlKind::Label),
+            one("hit", ControlKind::Button),
+        ],
+    },
+    ListSpec {
+        root: "demos_dialog",
+        name: "dem_cards",
+        controls: &[
+            one("left.name", ControlKind::Label),
+            one("left.line", ControlKind::Label),
+            one("left.hit", ControlKind::Button),
+            one("right.name", ControlKind::Label),
+            one("right.line", ControlKind::Label),
+            one("right.hit", ControlKind::Button),
         ],
     },
 ];

@@ -1211,6 +1211,58 @@ pub enum Primary {
 }
 
 impl NewProjectDraft {
+    /// The dialog as it opens: a desktop program in `folder`, or one more project of the
+    /// workspace `add_to`.
+    pub fn new(folder: Option<PathBuf>, add_to: Option<PathBuf>) -> Self {
+        let favorites = ["gui_app", "multiwindow_app"];
+        let mut draft = Self {
+            categoria_filtro: TemplateCategory::Desktop.row(),
+            template_selecionado: template_index("gui_app").unwrap_or(0),
+            busca: String::new(),
+            framework: crawrad_codegen::AlvoGerador::Makepad,
+            nome: "my_app".to_string(),
+            pasta: folder,
+            git_init: true,
+            favoritos: favorites.into_iter().filter_map(template_index).collect(),
+            opt_example: false,
+            opt_livereload: false,
+            opt_menu: false,
+            opt_tracing: false,
+            fonte_templates: 0,
+            add_to,
+            folder_refusal: None,
+            custom: None,
+            wizard: None,
+            answers: Default::default(),
+        };
+        draft.refresh_folder_refusal();
+        draft
+    }
+
+    /// The star of the card `template` was pressed.
+    pub fn toggle_favorite(&mut self, template: usize) {
+        if !self.favoritos.remove(&template) {
+            self.favoritos.insert(template);
+        }
+    }
+
+    /// Goes from the built-in templates to the ones of the person, and back.
+    pub fn switch_source(&mut self) {
+        self.fonte_templates = (self.fonte_templates + 1) % 2;
+        let custom = self.fonte_templates == 1;
+        let (category, template) = if custom {
+            (TemplateCategory::Examples, "custom_template")
+        } else {
+            (TemplateCategory::Desktop, "gui_app")
+        };
+        self.categoria_filtro = category.row();
+        self.select_template(template_index(template).unwrap_or(0));
+        if custom && self.custom.is_none() {
+            let store = crate::installed_templates::default_store();
+            self.custom = store.map(crate::custom_templates::CustomTemplates::open);
+        }
+    }
+
     /// Asks again whether the chosen folder can take the project, after the
     /// name or the folder changed: an unwritable folder, or a workspace
     /// folder that already has files of its own (a fresh repository does not

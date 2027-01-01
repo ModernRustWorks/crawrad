@@ -40,6 +40,7 @@ impl IdeApp {
         self.atender_build(cx, actions);
         self.handle_shrink(cx, actions);
         self.handle_save_template(cx, actions);
+        self.handle_demos(cx, actions);
         self.atender_permission(cx, actions);
         self.handle_templates(cx, actions);
         self.atender_find_replace(cx, actions);

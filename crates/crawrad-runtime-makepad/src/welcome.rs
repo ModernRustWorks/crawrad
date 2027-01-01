@@ -197,6 +197,7 @@ live_design! {
                     btn_open_folder = <WelcomeLink> { text: "Open Folder…" }
                     btn_clone = <WelcomeLink> { text: "Clone Repository…" }
                     btn_open_form = <WelcomeLink> { text: "Open Form…" }
+                    btn_demos = <WelcomeLink> { text: "Demos…" }
                 }
 
                 <View> {
@@ -295,6 +296,8 @@ pub enum WelcomeAction {
     /// Clone a repository and open it (#350).
     Clone,
     OpenForm,
+    /// The finished programs of `crawrad-demos` (#610).
+    Demos,
     /// The recent row at this index.
     Open(usize),
     /// Take the recent row at this index out of the list.
@@ -469,6 +472,7 @@ impl CrawradWelcomePage {
             ("welcome_open_folder", id!(btn_open_folder)),
             ("welcome_clone", id!(btn_clone)),
             ("welcome_open_form", id!(btn_open_form)),
+            ("welcome_demos", id!(btn_demos)),
             ("welcome_empty_new_project", id!(btn_empty_new)),
             ("welcome_empty_open_folder", id!(btn_empty_open)),
         ]
@@ -506,6 +510,9 @@ impl CrawradWelcomePage {
         }
         if self.view.button(id!(btn_open_form)).clicked(actions) {
             return Some(WelcomeAction::OpenForm);
+        }
+        if self.view.button(id!(btn_demos)).clicked(actions) {
+            return Some(WelcomeAction::Demos);
         }
         if let Some(on) = self.view.check_box(id!(chk_reopen)).changed(actions) {
             return Some(WelcomeAction::Reopen(on));

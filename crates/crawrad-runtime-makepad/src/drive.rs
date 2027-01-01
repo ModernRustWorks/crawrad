@@ -4,12 +4,14 @@
 //! in `actions` by the widget's uid, so they cannot tell the two apart.
 //! Beside them, the reads and fills the shell's dialogs repeat by name.
 
+use crate::check_list::CrawradCheckListBoxWidgetRefExt;
+use crate::chips::CrawradChipsWidgetRefExt;
 use crate::list::CrawradListBoxWidgetRefExt;
 use crawrad_note::note;
 use makepad_widgets::{
     Actions, ButtonAction, CheckBoxAction, CheckBoxWidgetRefExt, Cx, DropDownAction,
     DropDownWidgetRefExt, HeapLiveIdPath, KeyModifiers, LiveId, LiveValue, PortalListWidgetRefExt,
-    Rect, TextInputAction, WidgetActionCxExt, WidgetRef, WidgetUid,
+    Rect, TextInputAction, ViewWidgetRefExt, WidgetActionCxExt, WidgetRef, WidgetUid, id,
 };
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -36,6 +38,9 @@ pub fn shown(cx: &Cx, widget: &WidgetRef) -> Result<(), Refused> {
 pub fn press(cx: &mut Cx, root: &WidgetRef, path: &[LiveId]) -> Result<(), Refused> {
     let button = root.widget(path);
     shown(cx, &button)?;
+    if button.disabled(cx) {
+        return Err("disabled-control");
+    }
     let click = ButtonAction::Clicked(KeyModifiers::default());
     cx.widget_action(button.widget_uid(), &HeapLiveIdPath::default(), click);
     Ok(())
@@ -181,6 +186,32 @@ pub fn drop_text(widget: &WidgetRef) -> Option<String> {
 pub fn list_rows(cx: &Cx, root: &WidgetRef, name: &str) -> Vec<(String, Rect)> {
     let list = root.widget(&[LiveId::from_str(name)]);
     list.as_crawrad_list_box().drawn_rows(cx)
+}
+
+/// The rows that the palette's own lists draw in the IDE's `dialog`, each by its text: the
+/// categories and the frameworks of New Project, and in Build the targets and the chips,
+/// with the `×` of a chip as `× <name>`.
+pub fn palette_rows(cx: &Cx, root: &WidgetRef, dialog: &str) -> Vec<(String, Rect)> {
+    match dialog {
+        "new_project" => {
+            let mut rows = list_rows(cx, root, "np_cat_list");
+            if root.view(id!(np_fw_section)).visible() {
+                rows.extend(list_rows(cx, root, "np_fw_list"));
+            }
+            rows
+        }
+        "build" => {
+            let targets = root.widget(id!(bld_targets)).as_crawrad_check_list_box();
+            let mut rows = targets.drawn_rows(cx);
+            let chips = root.widget(id!(bld_chips)).as_crawrad_chips();
+            for (name, chip, close) in chips.drawn_chips(cx) {
+                rows.push((name.clone(), chip));
+                rows.extend(close.map(|close| (format!("× {name}"), close)));
+            }
+            rows
+        }
+        _ => Vec::new(),
+    }
 }
 
 #[note("drive-checked-in")]

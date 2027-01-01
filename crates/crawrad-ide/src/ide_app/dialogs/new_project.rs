@@ -4,12 +4,8 @@
 use super::super::*;
 use crawrad_project::workspace::{install_folder, location_phrase};
 use crawrad_project::workspace_edit::WorkspaceStep as Step;
-use crawrad_project::{
-    creation, custom_templates, frameworks, installed_templates, project_template, workspace,
-};
+use crawrad_project::{creation, custom_templates, frameworks, project_template, workspace};
 use crawrad_runtime_makepad::card::CrawradFormCardWidgetRefExt;
-use crawrad_runtime_makepad::check_list::CrawradCheckListBoxWidgetRefExt;
-use crawrad_runtime_makepad::chips::CrawradChipsWidgetRefExt;
 use crawrad_runtime_makepad::drive;
 use crawrad_runtime_makepad::list::CrawradListBoxWidgetRefExt;
 use makepad_code_editor::combo_view::ComboViewWidgetRefExt;
@@ -51,32 +47,7 @@ impl IdeApp {
         let pasta = add_to.clone().or_else(|| {
             workspace::initial_project_parent(self.welcome.first().map(PathBuf::as_path))
         });
-        let favs = ["gui_app", "multiwindow_app"]
-            .into_iter()
-            .filter_map(project_template::template_index)
-            .collect();
-
-        self.novo_projeto = Some(NovoProjetoDados {
-            categoria_filtro: project_template::TemplateCategory::Desktop.row(),
-            template_selecionado: project_template::template_index("gui_app").unwrap_or(0),
-            busca: String::new(),
-            framework: crawrad_codegen::AlvoGerador::Makepad,
-            nome: "my_app".to_string(),
-            pasta,
-            git_init: true,
-            favoritos: favs,
-            opt_example: false,
-            opt_livereload: false,
-            opt_menu: false,
-            opt_tracing: false,
-            fonte_templates: 0,
-            add_to,
-            folder_refusal: None,
-            custom: None,
-            wizard: None,
-            answers: Default::default(),
-        });
-        (self.novo_projeto.iter_mut()).for_each(NovoProjetoDados::refresh_folder_refusal);
+        self.novo_projeto = Some(NovoProjetoDados::new(pasta, add_to));
         self.np_recusa = None;
         self.refresh(cx);
     }
@@ -149,34 +120,8 @@ impl IdeApp {
             return serde_json::json!({ "open": null });
         };
         let root = self.ui.widget(&spec.root.map(LiveId::from_str));
-        let fw = drive::list_rows(cx, &root, "np_fw_list");
-        // New Project's categories, always on screen
-        let cats = (spec.name == "new_project").then(|| drive::list_rows(cx, &root, "np_cat_list"));
-        // New Project's palette ListBox if on screen
-        let listed = spec.name == "new_project" && root.view(id!(np_fw_section)).visible();
-        // the Build dialog's palette Chips: each chip, then its `×` as "× <name>"
-        let chips = (spec.name == "build").then(|| {
-            root.widget(id!(bld_chips))
-                .as_crawrad_chips()
-                .drawn_chips(cx)
-        });
-        // the Build dialog's palette CheckListBox: each target's row
-        let targets = (spec.name == "build").then(|| {
-            root.widget(id!(bld_targets))
-                .as_crawrad_check_list_box()
-                .drawn_rows(cx)
-        });
-        let chips = chips.unwrap_or_default().into_iter().flat_map(|(t, c, x)| {
-            std::iter::once((t.clone(), c)).chain(x.map(|x| (format!("× {t}"), x)))
-        });
-        let rows: Vec<_> = cats
-            .unwrap_or_default()
-            .into_iter()
-            .chain(fw.into_iter().filter(|_| listed))
-            .chain(targets.unwrap_or_default())
-            .chain(chips)
-            .map(|(t, r)| (t, xywh(r)))
-            .collect();
+        let rows = drive::palette_rows(cx, &root, spec.name).into_iter();
+        let rows: Vec<_> = rows.map(|(t, r)| (t, xywh(r))).collect();
         let drawn = |list: &str| {
             let rows = drive::rows_on_screen(cx, &root, list).into_iter();
             rows.map(|(at, r)| (at, xywh(r))).collect()
@@ -293,19 +238,9 @@ impl IdeApp {
 
             if visivel {
                 let is_sel = idx == dados.template_selecionado;
-                let (cor_card, cor_borda) = if is_sel {
-                    (
-                        vec4(0.125, 0.173, 0.259, 1.0),
-                        vec4(0.871, 0.353, 0.169, 1.0),
-                    )
-                } else {
-                    (
-                        vec4(0.094, 0.133, 0.196, 1.0),
-                        vec4(0.137, 0.184, 0.259, 1.0),
-                    )
-                };
-                let card = dlg.widget(&card_id).as_crawrad_form_card();
-                card.set_colors(cx, cor_card, cor_borda);
+                dlg.widget(&card_id)
+                    .as_crawrad_form_card()
+                    .set_picked(cx, is_sel);
 
                 dlg.label(&icon_id).set_text(cx, def.icon);
                 let is_fav = dados.favoritos.contains(&idx);
@@ -443,8 +378,9 @@ impl IdeApp {
         let dlg = self.ui.view(id!(newproject_dialog.dlg));
         let mut mudou = false;
 
-        // Close via [X] in title bar
-        if dlg.button(id!(np_close)).clicked(actions) {
+        // Cancel, or the title bar's ×
+        if dlg.button(id!(np_close)).clicked(actions) || dlg.button(id!(np_cancel)).clicked(actions)
+        {
             self.novo_projeto = None;
             self.refresh(cx);
             return;
@@ -474,20 +410,13 @@ impl IdeApp {
             mudou = true;
         }
 
-        // Favorite stars on cards
+        // The star and the click of each template's card
         for i in 0..TEMPLATES.len() {
             if dlg.button(&np_id(format!("np_c{i}_fav"))).clicked(actions) {
-                if dados.favoritos.contains(&i) {
-                    dados.favoritos.remove(&i);
-                } else {
-                    dados.favoritos.insert(i);
-                }
+                dados.toggle_favorite(i);
                 mudou = true;
             }
-        }
-
-        // a template card's click (the palette's Card)
-        for i in 0..TEMPLATES.len() {
+            // a card's click (the palette's Card)
             let id = np_id(format!("np_card_{i}"));
             if dlg.widget(&id).as_crawrad_form_card().clicked(actions)
                 && dados.template_selecionado != i
@@ -553,20 +482,7 @@ impl IdeApp {
 
         // Template source switch
         if dlg.button(id!(np_tpl_source)).clicked(actions) {
-            dados.fonte_templates = (dados.fonte_templates + 1) % 2;
-            if dados.fonte_templates == 1 {
-                dados.categoria_filtro = project_template::TemplateCategory::Examples.row();
-                dados.select_template(
-                    project_template::template_index("custom_template").unwrap_or(0),
-                );
-                if dados.custom.is_none() {
-                    dados.custom = installed_templates::default_store()
-                        .map(custom_templates::CustomTemplates::open);
-                }
-            } else {
-                dados.categoria_filtro = project_template::TemplateCategory::Desktop.row();
-                dados.select_template(project_template::template_index("gui_app").unwrap_or(0));
-            }
+            dados.switch_source();
             mudou = true;
         }
 
@@ -603,13 +519,6 @@ impl IdeApp {
         if dlg.button(id!(np_back)).clicked(actions) {
             dados.press_back();
             mudou = true;
-        }
-
-        // Cancel
-        if dlg.button(id!(np_cancel)).clicked(actions) {
-            self.novo_projeto = None;
-            self.refresh(cx);
-            return;
         }
 
         // Create Project, or the wizard's next step

@@ -62,6 +62,7 @@ pub const CASCA: &str = concat!(
     include_str!("../../ide_app/dsl_main.rs"),
     include_str!("../../ide_app/dialogs/actions.rs"),
     include_str!("../../ide_app/dialogs/build.rs"),
+    include_str!("../../ide_app/dialogs/demos.rs"),
     include_str!("../../ide_app/dialogs/dsl.rs"),
     include_str!("../../ide_app/dialogs/dsl/editor_dialogs.rs"),
     include_str!("../../ide_app/dialogs/dsl/options_dialog.rs"),

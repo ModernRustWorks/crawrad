@@ -977,6 +977,8 @@ pub struct IdeApp {
     name_prompt: Option<crawrad_project::name_prompt::NamePrompt>,
     #[rust]
     clone_repo: Option<crawrad_project::clone_repo::CloneRepo>,
+    #[rust]
+    demos: Option<crawrad_project::demos_screen::DemosScreen>,
     /// The last project line clicked, and when: a second click soon after on
     /// the same line activates it instead of folding it again (owner, 13/11).
     #[rust]
