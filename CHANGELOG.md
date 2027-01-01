@@ -30,6 +30,10 @@ showed was fixed here. Five are open source in
   runs on another computer, and on Windows makes an installer too. The SQLite file a form
   opens goes with it, and a new version keeps the rows of the person. One project can build
   for the desktop and for the web.
+- **Run** of a console program shows it in the Terminal, where it also reads what is typed;
+  what it wrote appeared nowhere. Under the debugger, with a breakpoint set, its last lines
+  are in the **Run and Debug** panel. Off Windows a new terminal opens with `bash`.
+  The first terminal can be closed, as the others, and a click in one selects nothing.
 - **Run** on the web: the page no longer stays blank when the browser sends its request in
   pieces, or with many cookies of this address.
 - The palette, the Object Inspector and the sizes follow the platform chosen.
@@ -38,6 +42,8 @@ showed was fixed here. Five are open source in
 ### Designing
 
 - After a crash the IDE offers back the forms that were not saved, as it does with the code.
+- The report of a crash keeps the first failure, which holds the cause, and not only the one
+  that came right after it.
   An agent is told when a form waits to be saved.
 - The designer draws the components as the program does, with one palette for both.
 - Every box has the same outline, in the designer and in the program: the line of a text

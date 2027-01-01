@@ -275,7 +275,11 @@ impl IdeApp {
             Some(DC::StepInto) => self.debug_command(Cmd::StepInto),
             Some(DC::StepOut) => self.debug_command(Cmd::StepOut),
             Some(DC::Pause) => self.debug_command(Cmd::Pause),
-            Some(DC::Stop) if self.web_run.stop() || self.android_run.stop() => {
+            Some(DC::Stop)
+                if self.web_run.stop()
+                    || self.android_run.stop()
+                    || self.terminal.stop_program() =>
+            {
                 self.status = Some("stopped".into())
             }
             Some(DC::Stop) => self.debug_command(Cmd::Stop),

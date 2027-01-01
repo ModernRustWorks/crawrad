@@ -903,3 +903,134 @@ fn shells_opened_together_all_end_when_closed() {
         "shells {left:?} of {pids:?} outlived their sessions"
     );
 }
+
+/// A console program that speaks, listens, and stays when it is told to.
+fn talking_program(name: &str) -> std::path::PathBuf {
+    let root = std::env::temp_dir().join(format!("crawrad-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(root.join("src")).expect("the folder of the program");
+    let manifest = format!(
+        "[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[workspace]\n"
+    );
+    std::fs::write(root.join("Cargo.toml"), manifest).expect("its manifest");
+    let main = r#"fn main() {
+    println!("say something");
+    let mut line = String::new();
+    std::io::stdin().read_line(&mut line).unwrap();
+    match line.trim().parse::<u32>() {
+        Ok(n) => println!("twice is {}", n * 2),
+        Err(_) => std::thread::sleep(std::time::Duration::from_secs(600)),
+    }
+}"#;
+    std::fs::write(root.join("src/main.rs"), main).expect("its code");
+    root
+}
+
+/// Waits until the program Run started is over, and gives the terminal's words.
+fn after_the_end(term: &crate::TerminalModel) -> String {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while term.running_program().is_some() {
+        assert!(
+            Instant::now() < deadline,
+            "it never ended: {:?}",
+            term.active_text()
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    term.active_text().expect("its terminal stays")
+}
+
+/// Waits for `needle` for as long as a first build may take.
+fn wait_for_build(term: &crate::TerminalModel, needle: &str) {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    while !term.active_text().is_some_and(|t| t.contains(needle)) {
+        let shown = term.active_text();
+        assert!(Instant::now() < deadline, "no `{needle}` in {shown:?}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// **Run shows what a console program says, and it hears what is typed.** It used to run
+/// with its output nowhere and nothing to read from.
+#[test]
+fn a_console_program_is_seen_and_heard_and_ends() {
+    let root = talking_program("run_heard");
+    let mut term = crate::TerminalModel::new();
+    let said = term.run_program("run_heard", &root.to_string_lossy());
+    assert_eq!(said, "built — run_heard runs in the Terminal");
+    assert_eq!(term.shell_rows()[0].title, "run_heard");
+    wait_for_build(&term, "say something");
+    assert!(term.running_program().is_some(), "it waits to be answered");
+
+    term.send_line("21");
+    wait_for_build(&term, "twice is 42");
+    let shown = after_the_end(&term);
+    assert!(shown.contains("twice is 42"), "{shown}");
+    assert!(!term.stop_program(), "nothing is left to stop");
+
+    term.free_program();
+    assert_eq!(term.running(), 1, "a program that ended keeps its screen");
+    drop(term);
+    std::fs::remove_dir_all(root).ok();
+}
+
+/// **Stop ends a program that would not**, and the next run takes the place of the last:
+/// its file is free to be built again, and terminals do not pile up.
+#[test]
+fn a_console_program_is_stopped_and_run_again() {
+    let root = talking_program("run_stopped");
+    let folder = root.to_string_lossy().into_owned();
+    let mut term = crate::TerminalModel::new();
+    assert!(!term.stop_program(), "nothing ran yet");
+    term.open_live_shell(host_shell(), ".");
+    term.run_program("run_stopped", &folder);
+    wait_for_build(&term, "say something");
+    term.send_line("stay");
+    assert!(term.stop_program());
+    after_the_end(&term);
+
+    term.run_program("run_stopped", &folder);
+    wait_for_build(&term, "say something");
+    assert_eq!(
+        term.running(),
+        2,
+        "the person's own terminal, and one of Run"
+    );
+    term.free_program();
+    assert_eq!(term.running(), 1, "it was still running: it goes");
+    drop(term);
+    std::fs::remove_dir_all(root).ok();
+}
+
+/// **What cannot run says why where the person looks**, and leaves nothing running.
+#[test]
+fn a_program_that_is_not_there_says_so_in_its_terminal() {
+    let root = talking_program("run_missing");
+    let mut term = crate::TerminalModel::new();
+    term.run_program("another_name", &root.to_string_lossy());
+    wait_for_build(&term, "error");
+    let shown = after_the_end(&term);
+    assert!(shown.contains("another_name"), "{shown}");
+
+    // Off Windows the shell starts all the same, and it is cargo that says no.
+    if cfg!(windows) {
+        let nowhere = root.join("gone");
+        let said = term.run_program("run_missing", &nowhere.to_string_lossy());
+        let refused = said.starts_with("built, but could not run run_missing");
+        assert!(refused, "{said}");
+        assert!(!term.stop_program());
+    }
+    drop(term);
+    std::fs::remove_dir_all(root).ok();
+}
+
+/// **The only terminal closes too.** The IDE starts from the default model, which had no
+/// Welcome page: its first terminal was the last tab, and the bin on it did nothing.
+#[test]
+fn the_first_terminal_of_the_ide_can_be_closed() {
+    let mut term = crate::TerminalModel::default();
+    term.open_live_shell(host_shell(), ".");
+    assert_eq!(term.running(), 1);
+    term.close_active();
+    assert_eq!(term.running(), 0);
+    assert!(term.shell_rows().is_empty() && !term.has_screen());
+}

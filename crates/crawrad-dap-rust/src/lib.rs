@@ -36,6 +36,26 @@ pub fn load_layouts(program: &std::path::Path) -> Option<dwarf::TypeIndex> {
     dwarf::TypeIndex::load(program).or_else(|| pdb::load(&program.with_extension("pdb")))
 }
 
+/// How a program of the project starts under the debugger: in `cwd`, with a panic that
+/// names the project's frames, and with macOS keeping its own log to itself.
+///
+/// # Examples
+///
+/// ```
+/// let how = crawrad_dap_rust::launch("app.exe".into(), std::path::Path::new("work"));
+/// assert_eq!(how.cwd.as_deref(), Some(std::path::Path::new("work")));
+/// assert_eq!(how.extra["env"][0], "RUST_BACKTRACE=1");
+/// ```
+pub fn launch(program: std::path::PathBuf, cwd: &std::path::Path) -> crawrad_dap::LaunchConfig {
+    let env = serde_json::json!(["RUST_BACKTRACE=1", "IDE_DISABLED_OS_ACTIVITY_DT_MODE=1"]);
+    crawrad_dap::LaunchConfig {
+        program,
+        cwd: Some(cwd.to_path_buf()),
+        extra: serde_json::Map::from_iter([("env".to_string(), env)]),
+        ..Default::default()
+    }
+}
+
 #[note("rustpresenter")]
 #[derive(Debug, Default, Clone)]
 pub struct RustPresenter {

@@ -123,7 +123,7 @@ pub const TEMPLATES: &[TemplateDef] = &[
         base_type: ProjectType::Console,
         platforms_badge: "⊞ 🐧 🍎",
         platforms_detail: "⊞ Windows    🐧 Linux    🍎 macOS",
-        description: "Creates a lightweight Rust command-line tool with clean argument parsing, error handling, and terminal output. No UI dependencies or GPU overhead.",
+        description: "Creates a Rust program with no form. Run shows it in the Terminal panel, where it also reads what is typed.",
         supports_framework: false,
         tree_format: "{name}/\n├── Cargo.toml\n└── src/\n    └── main.rs",
         app_icon: false,

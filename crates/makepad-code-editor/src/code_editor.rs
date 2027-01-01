@@ -2979,9 +2979,6 @@ impl CodeEditor {
         still_there(session, &w).then(|| self.anchor_at(session, w.line, w.start))?
     }
 
-    /// Where text position (`line`, `byte`) is on screen, in window
-    /// coordinates — the inverse of `pick`, so a card placed by the mouse
-    /// and one placed by the caret land the same way.
     /// Does the editor take no typing?
     pub fn is_read_only(&self) -> bool {
         self.read_only
@@ -2996,6 +2993,9 @@ impl CodeEditor {
         self.redraw(cx);
     }
 
+    /// Where text position (`line`, `byte`) is on screen, in window
+    /// coordinates — the inverse of `pick`, so a card placed by the mouse
+    /// and one placed by the caret land the same way.
     pub fn anchor_at(&self, session: &CodeSession, line: usize, byte: usize) -> Option<HoverRest> {
         let w = WordHover {
             line,

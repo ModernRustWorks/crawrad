@@ -176,3 +176,15 @@ fn there_is_a_folder_for_the_report_on_this_machine() {
         "no folder accepted the report, and the failure would be mute again"
     );
 }
+
+#[test]
+fn the_failure_that_follows_does_not_take_the_place_of_the_cause() {
+    let folder = Folder::new("two-in-a-run");
+    let say = |error: &str| report(error, "frames", Some(folder.0.clone()), false);
+    assert_eq!(say("the cause"), 1);
+    assert_eq!(say("panic in a function that cannot unwind"), 1);
+    let text = std::fs::read_to_string(folder.0.join(FILE_NAME)).expect("read the report");
+    let cause = text.find("the cause").expect("the cause was lost");
+    let after = text.find("cannot unwind").expect("the last one was lost");
+    assert!(cause < after, "the cause comes first:\n{text}");
+}
