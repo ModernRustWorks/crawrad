@@ -147,8 +147,8 @@ impl RunSlot {
                 (ToolCallResult::success_json(data, said), "applied")
             }
             None if debugged => {
-                let data = json!({ "status": "stopped", "debugged": true });
-                let said = "The program running under the debugger was stopped.";
+                let data = json!({ "status": "stopped" });
+                let said = "The running program was stopped.";
                 (ToolCallResult::success_json(data, said), "applied")
             }
             None => {

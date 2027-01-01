@@ -11,10 +11,10 @@ impl IdeApp {
         }
         let clicked = |path: &[LiveId]| term_panel.button(path).clicked(actions);
         let menu = term_panel.shell_menu(id!(term_shell_menu));
-        let new = clicked(id!(term_header.btn_term_new.button)).then_some(0);
-        if let Some(i) = menu.chosen(actions).or(new) {
+        let new = clicked(id!(term_header.btn_term_new.button)).then_some(ShellType::here());
+        if let Some(shell) = menu.chosen(actions).map(|i| ShellType::MENU[i]).or(new) {
             menu.close(cx);
-            self.open_shell_here(cx, ShellType::MENU[i]);
+            self.open_shell_here(cx, shell);
         } else if clicked(id!(term_header.btn_term_stop.button)) {
             self.stop_terminal();
         } else if clicked(id!(term_header.btn_term_trash.button)) {
@@ -36,7 +36,7 @@ impl IdeApp {
     pub(crate) fn terminal_command(&mut self, cx: &mut Cx, cmd: crawrad_actions::TerminalCommand) {
         use crawrad_actions::TerminalCommand as Cmd;
         match cmd {
-            Cmd::New => self.open_shell_here(cx, ShellType::Pwsh),
+            Cmd::New => self.open_shell_here(cx, ShellType::here()),
             Cmd::Stop => self.stop_terminal(),
             Cmd::KillAll => self.terminal.close_all(),
         }
@@ -52,6 +52,16 @@ impl IdeApp {
         if let Some(why) = self.terminal.refused() {
             self.status = Some(why);
         }
+        self.type_in_terminal(cx);
+    }
+
+    /// Runs `package` in the Terminal, with the keyboard in it.
+    pub(crate) fn run_in_terminal(&mut self, cx: &mut Cx, root: &std::path::Path, package: &str) {
+        self.status = Some(self.terminal.run_program(package, &root.to_string_lossy()));
+        self.type_in_terminal(cx);
+    }
+
+    fn type_in_terminal(&mut self, cx: &mut Cx) {
         self.show_panel(cx, Panel::Terminal);
         self.painel(Panel::Terminal)
             .terminal_view(id!(term_view))

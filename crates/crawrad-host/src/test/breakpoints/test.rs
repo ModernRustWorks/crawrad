@@ -131,3 +131,14 @@ fn the_message_follows_its_line_and_goes_with_it() {
     assert!(!bp.toggle(f, 4));
     assert!(bp.is_empty());
 }
+
+#[test]
+fn the_debugger_is_told_of_every_file_and_line() {
+    let mut bp = Breakpoints::default();
+    assert!(bp.for_adapter().is_empty());
+    bp.set_lines(Path::new("a.rs"), [5, 1]);
+    bp.set_lines(Path::new("b.rs"), [7]);
+    let told = bp.for_adapter();
+    assert_eq!(told[Path::new("a.rs")], [1, 5]);
+    assert_eq!(told[Path::new("b.rs")], [7]);
+}

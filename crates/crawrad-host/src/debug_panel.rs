@@ -108,6 +108,8 @@ pub fn rows(debug: &Debug, breakpoints: &Breakpoints) -> Vec<Row> {
         None => out.push(Row::Note(idle_sentence(debug.phase()).into())),
     }
 
+    output(&mut out, debug);
+
     out.push(Row::Section("BREAKPOINTS"));
     let before = out.len();
     for (file, lines) in breakpoints.files() {
@@ -124,6 +126,23 @@ pub fn rows(debug: &Debug, breakpoints: &Breakpoints) -> Vec<Row> {
         ));
     }
     out
+}
+
+/// How many of the last lines a program wrote the panel shows.
+pub const OUTPUT_LINES: usize = 12;
+
+/// What the program wrote: under the debugger it has no terminal of its own.
+fn output(out: &mut Vec<Row>, debug: &Debug) {
+    // It arrives in pieces, and a program may write for hours: only the end is read.
+    let pieces = debug.output();
+    let written = pieces[pieces.len().saturating_sub(20 * OUTPUT_LINES)..].concat();
+    let lines: Vec<&str> = written.lines().collect();
+    if lines.is_empty() {
+        return;
+    }
+    out.push(Row::Section("OUTPUT"));
+    let last = &lines[lines.len().saturating_sub(OUTPUT_LINES)..];
+    out.extend(last.iter().map(|line| Row::Note((*line).to_string())));
 }
 
 #[note("debug-panel-watches")]

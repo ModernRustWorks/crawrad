@@ -1,5 +1,5 @@
 //! Which keys the terminal keeps.
-use crate::terminal_view::{block_parts, leaves_the_terminal};
+use crate::terminal_view::{Press, block_parts, leaves_the_terminal};
 use makepad_widgets::{KeyCode, KeyModifiers};
 
 /// **An arrow in the terminal is the terminal's.** It also moved the
@@ -90,4 +90,30 @@ fn a_point_is_read_as_its_cell() {
         None,
         "before the font is measured"
     );
+}
+
+/// **A click that trembles is a click**: moving inside the cell of the press selects
+/// nothing. Leaving it is a drag, and stays one when the pointer comes back.
+#[test]
+fn a_press_that_stays_in_its_cell_is_a_plain_click() {
+    let mut press = Press {
+        clicks: 1,
+        cell: (3, 7),
+        dragged: false,
+    };
+    assert!(!press.moved_to((3, 7)));
+    assert!(press.is_plain_click());
+
+    assert!(press.moved_to((3, 8)));
+    assert!(
+        press.moved_to((3, 7)),
+        "back in the first cell, still a drag"
+    );
+    assert!(!press.is_plain_click());
+
+    let word = Press {
+        clicks: 2,
+        ..Press::default()
+    };
+    assert!(!word.is_plain_click(), "a double click selects a word");
 }

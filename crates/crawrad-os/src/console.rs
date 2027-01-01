@@ -130,3 +130,13 @@ mod windows_impl {
         }
     }
 }
+
+/// The group of processes the terminal behind `screen` listens to: the shell's own while it
+/// waits at its prompt, another one's while it runs something.
+#[cfg(unix)]
+pub fn foreground_group(screen: &std::fs::File) -> Option<u32> {
+    use std::os::fd::AsRawFd as _;
+    // SAFETY: the descriptor is open while `screen` is borrowed, and the call only reads.
+    let group = unsafe { libc::tcgetpgrp(screen.as_raw_fd()) };
+    u32::try_from(group).ok()
+}

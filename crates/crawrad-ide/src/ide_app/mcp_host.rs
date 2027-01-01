@@ -487,7 +487,7 @@ impl McpServer {
             return self.tool_run_start(app.project_folder(), args);
         }
         if name == "run.stop" {
-            let ended = app.host.end_debug();
+            let ended = app.host.end_debug() || app.terminal.stop_program();
             let a = self.running_process.stop_or(|| app.app_run.stop(), ended);
             return self.audited(name, &json!({}), a);
         }

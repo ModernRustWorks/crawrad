@@ -20,7 +20,7 @@ for manifest in "$demos"/*/*/Cargo.toml; do
   echo "== $name"
   if compgen -G "$workspace/$name/*.crawflow" > /dev/null; then
     cargo run -q --target-dir "$target" -p crawrad-game --example regenerate_game -- "$workspace/$name"
-  else
+  elif compgen -G "$workspace/$name/src/*.crawform" > /dev/null; then
     cargo run -q --target-dir "$target" -p crawrad-codegen --example regenerate_project -- "$workspace/$name"
   fi
   mkdir -p "$workspace/.cargo"

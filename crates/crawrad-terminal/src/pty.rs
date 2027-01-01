@@ -121,9 +121,12 @@ pub struct LiveTerminal {
     size: GridSize,
     /// The shell in a tree that dies with this session (#375): closing the
     /// pseudoconsole alone left a shell closed right after it opened running.
+    #[cfg(windows)]
     _shell: Option<crawrad_os::tree::ProcessTree>,
-    #[cfg(all(test, windows))]
     shell_pid: Option<u32>,
+    /// The terminal's side of the pty, to ask what runs in it.
+    #[cfg(not(windows))]
+    screen: Option<std::fs::File>,
 }
 
 impl LiveTerminal {
@@ -161,6 +164,9 @@ impl LiveTerminal {
         let shell_pid = pty.child_watcher().pid().map(std::num::NonZeroU32::get);
         #[cfg(not(target_os = "windows"))]
         let shell_pid = Some(pty.child().id());
+        #[cfg(not(windows))]
+        let screen = pty.file().try_clone().ok();
+        #[cfg(windows)]
         let shell_tree =
             shell_pid.and_then(|pid| crawrad_os::tree::ProcessTree::adopt_pid(pid).ok());
         let term = Arc::new(FairMutex::new(Term::new(Config::default(), &size, Deaf)));
@@ -172,10 +178,26 @@ impl LiveTerminal {
             term,
             notifier,
             size,
+            #[cfg(windows)]
             _shell: shell_tree,
-            #[cfg(all(test, windows))]
             shell_pid,
+            #[cfg(not(windows))]
+            screen,
         })
+    }
+
+    /// Whether the shell runs something now, and does not only wait at its prompt.
+    pub fn is_busy(&self) -> bool {
+        #[cfg(windows)]
+        return self.shell_pid.is_some_and(crawrad_os::tree::has_children);
+        #[cfg(not(windows))]
+        {
+            let now = self
+                .screen
+                .as_ref()
+                .and_then(crawrad_os::console::foreground_group);
+            now.is_some_and(|now| Some(now) != self.shell_pid)
+        }
     }
 
     /// **Types into the shell**, exactly as a keyboard would.

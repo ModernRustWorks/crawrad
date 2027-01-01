@@ -14,7 +14,7 @@ pub use layout::{PaneLayout, SplitMode, TerminalPane};
 pub use session::{ShellType, TerminalSession};
 
 #[note("terminalmodel")]
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct TerminalModel {
     pub sessions: Vec<TerminalSession>,
     /// **The shells that are actually running**, one per session that has
@@ -40,6 +40,16 @@ pub struct TerminalModel {
     pub agent: agent::AgentTerminals,
     /// The agent terminal on show, read-only, instead of a shell.
     pub showing_agent: Option<String>,
+    /// The terminal Run opened for a program of the console, by session id.
+    program: Option<String>,
+}
+
+/// The same as [`TerminalModel::new`]: with the Welcome page. An empty list of tabs kept
+/// the first terminal open for good, as the last tab never closes.
+impl Default for TerminalModel {
+    fn default() -> Self {
+        Self::fresh()
+    }
 }
 
 impl TerminalModel {
@@ -59,6 +69,7 @@ impl TerminalModel {
             split: None,
             agent: agent::AgentTerminals::default(),
             showing_agent: None,
+            program: None,
         }
     }
 }
@@ -318,7 +329,61 @@ pub struct ShellRow {
     pub split: bool,
 }
 
-impl TerminalModel {}
+impl TerminalModel {
+    /// **Runs the console program `package` of the workspace `root`** in a terminal of its
+    /// own, on show: what it says is seen, it reads what is typed, and the arrow up brings
+    /// the line back, to run it with arguments. Answers what to tell the person.
+    ///
+    /// The terminal of the run before goes, and what still ran in it.
+    pub fn run_program(&mut self, package: &str, root: &str) -> String {
+        self.end_program();
+        let shell = ShellType::here();
+        let at = self.open_live_shell(shell, &shell.cwd_for(root));
+        self.showing_agent = None;
+        self.sessions[at].title = package.to_string();
+        self.program = Some(self.sessions[at].id.clone());
+        if let Some(why) = self.refused() {
+            return format!("built, but could not run {package}: {why}");
+        }
+        self.send_line(&format!("cargo run -q -p {package}"));
+        format!("built — {package} runs in the Terminal")
+    }
+
+    /// Ends the program of the last run when it still runs: Windows does not let it be
+    /// built again meanwhile. What a program that ended said stays on its screen.
+    pub fn free_program(&mut self) {
+        if self.running_program().is_some() {
+            self.end_program();
+        }
+    }
+
+    fn end_program(&mut self) {
+        let id = self.program.take();
+        let at = self
+            .sessions
+            .iter()
+            .position(|s| Some(&s.id) == id.as_ref());
+        if let Some(at) = at {
+            self.close_session(at);
+        }
+    }
+
+    /// The terminal of the program Run started, while it runs.
+    pub fn running_program(&self) -> Option<&pty::LiveTerminal> {
+        let live = self.live.get(self.program.as_ref()?)?;
+        live.is_busy().then_some(live)
+    }
+
+    /// Stops the program Run started, as Ctrl+C does, and leaves what it said on the
+    /// screen. Answers whether there was one.
+    pub fn stop_program(&self) -> bool {
+        let live = self.running_program();
+        if let Some(live) = live {
+            live.interrupt();
+        }
+        live.is_some()
+    }
+}
 
 /// **The folder a new shell starts in**: the project's, else the open
 /// file's, else the current one.

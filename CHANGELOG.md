@@ -21,6 +21,10 @@ showed was fixed here. Five are open source in
   runs on another computer, and on Windows makes an installer too. The SQLite file a form
   opens goes with it, and a new version keeps the rows of the person. One project can build
   for the desktop and for the web.
+- **Run** of a console program shows it in the Terminal, where it also reads what is typed;
+  what it wrote appeared nowhere. Under the debugger, with a breakpoint set, its last lines
+  are in the **Run and Debug** panel. Off Windows a new terminal opens with `bash`.
+  The first terminal can be closed, as the others, and a click in one selects nothing.
 - **Run** on the web: the page no longer stays blank when the browser sends its request in
   pieces, or with many cookies of this address.
 - The palette, the Object Inspector and the sizes follow the platform chosen.
