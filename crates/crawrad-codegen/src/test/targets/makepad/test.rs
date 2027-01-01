@@ -2502,11 +2502,11 @@ fn memo_scroll_bars_ss_none_and_unset_emits_bare_text_input() {
         .conteudo
         .as_str();
 
-    // ssNone and unset emit bare <TextInput>
-    assert!(designer_rs.contains("memo_plain = <TextInput> {"));
-    assert!(designer_rs.contains("memo_none = <TextInput> {"));
-    assert!(!designer_rs.contains("memo_plain = <RoundedView> {"));
-    assert!(!designer_rs.contains("memo_none = <RoundedView> {"));
+    // ssNone and unset emit the field alone
+    assert!(designer_rs.contains("memo_plain = <CrawradTextField> {"));
+    assert!(designer_rs.contains("memo_none = <CrawradTextField> {"));
+    assert!(!designer_rs.contains("memo_plain = <CrawradFieldView> {"));
+    assert!(!designer_rs.contains("memo_none = <CrawradFieldView> {"));
     assert!(designer_rs.contains("let ti = self.ui.text_input(id!(memo_plain));"));
     assert!(designer_rs.contains("let ti = self.ui.text_input(id!(memo_none));"));
 }
@@ -2542,7 +2542,7 @@ fn memo_scroll_bars_ss_vertical_emits_view_wrapper_and_inner_text_input() {
         .as_str();
 
     // ssVertical emits View wrapper with show_scroll_x: false, show_scroll_y: true
-    assert!(designer_rs.contains("memo_vert = <RoundedView> {"));
+    assert!(designer_rs.contains("memo_vert = <CrawradFieldView> {"));
     assert!(designer_rs.contains("show_scroll_x: false"));
     assert!(designer_rs.contains("show_scroll_y: true"));
     assert!(designer_rs.contains("memo_vert_text = <TextInput> {"));
@@ -2627,7 +2627,7 @@ fn memo_scroll_bars_ss_both_emits_both_axes() {
         .as_str();
 
     // ssBoth emits show_scroll_x: true, show_scroll_y: true
-    assert!(designer_rs.contains("memo_both = <RoundedView> {"));
+    assert!(designer_rs.contains("memo_both = <CrawradFieldView> {"));
     assert!(designer_rs.contains("show_scroll_x: true"));
     assert!(designer_rs.contains("show_scroll_y: true"));
     assert!(designer_rs.contains("memo_both_text = <TextInput> {"));
@@ -3367,7 +3367,7 @@ fn price_edit_inheriting_spin_edit_generates_makepad() {
     assert!(
         designer_price
             .conteudo
-            .contains("ped1_edit = <TextInput> {"),
+            .contains("ped1_edit = <CrawradTextField> {"),
         "missing ped1_edit TextInput DSL in:\n{}",
         designer_price.conteudo
     );
@@ -3598,9 +3598,9 @@ fn a_component_that_adopts_a_makepad_leaf_hides_through_a_view() {
     // Every class whose emitter writes a bare makepad leaf, with the leaf it
     // writes. A class added here without its wrapper fails this test.
     let cases = [
-        ("Edit", "edit1", "TextInput"),
-        ("Memo", "memo1", "TextInput"),
-        ("MaskEdit", "mask_edit1", "TextInput"),
+        ("Edit", "edit1", "CrawradTextField"),
+        ("Memo", "memo1", "CrawradTextField"),
+        ("MaskEdit", "mask_edit1", "CrawradTextField"),
         // `DateTimePicker` left this list when it grew a calendar icon: the
         // component's id now sits on an overlay `View` holding the field and
         // the glyph, exactly as `SpinEdit` does, and `View` DOES implement
@@ -4122,14 +4122,14 @@ fn the_edit_carries_its_own_floating_label() {
         "a field with no label got the sync call"
     );
     assert!(
-        bare.contains("width: Fit, height: Fit\n                edt = <TextInput>"),
+        bare.contains("width: Fit, height: Fit\n                edt = <CrawradTextField>"),
         "the wrapper of a labelless field changed shape"
     );
 
     // ---- label, empty and unfocused: the label IS the placeholder ----------
     let empty = edit_with_label("Nome fantasia", "", 44.0);
     assert!(
-        empty.contains("width: Fit, height: Fit\n                edt = <TextInput>"),
+        empty.contains("width: Fit, height: Fit\n                edt = <CrawradTextField>"),
         "the wrapper changed shape for a labelled field — the label is its \
          SIBLING precisely so that it does not"
     );

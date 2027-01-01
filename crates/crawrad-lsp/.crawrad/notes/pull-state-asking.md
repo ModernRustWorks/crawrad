@@ -7,10 +7,10 @@ author:
 created: 
 title: "State::asking"
 tags: []
-signature: "pub fn asking (& mut self , key : & str , uri : & str , version : i32)"
+signature: "pub fn asking (& mut self , key : & str , uri : & str)"
 ---
 
-`file` (its `uri`) at `version` is being asked about.
+`file` (its `uri`) is being asked about.
 
 # Examples
 
@@ -18,6 +18,6 @@ signature: "pub fn asking (& mut self , key : & str , uri : & str , version : i3
 use crawrad_lsp::pull::State;
 
 let mut state = State::default();
-state.asking("lib.rs", "file:///lib.rs", 1);
+state.asking("lib.rs", "file:///lib.rs");
 assert_eq!(state.open().len(), 1);
 ```

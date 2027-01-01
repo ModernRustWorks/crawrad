@@ -36,7 +36,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("DateTimePicker").expect("DateTimePicker desc");
         let body = state::fields_of(desc)
             .iter()
@@ -47,7 +47,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("DateTimePicker").expect("DateTimePicker desc");
         let mut inits = state::inits_of(node, desc);
         let shown = crawrad_ir::date_time::shown_of(node);
@@ -219,7 +219,7 @@ impl MakepadComponentCodegen for DateTimePickerCodegen {
              \x20               {pos}\n\
              \x20               width: {w}, height: {h}\n\
              \x20               flow: Overlay, align: {{ x: 1.0, y: 0.0 }}\n\
-             \x20               {name}_edit = <TextInput> {{\n\
+             \x20               {name}_edit = <CrawradTextField> {{\n\
              \x20                   width: Fill, height: {h}\n\
              \x20                   margin: 0.0\n\
              \x20                   padding: {{ top: {top:.1}, bottom: 0.0, left: {left:.1}, right: {right:.1} }}\n\

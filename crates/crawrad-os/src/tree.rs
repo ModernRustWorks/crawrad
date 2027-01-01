@@ -41,6 +41,36 @@ mod win {
     };
 }
 
+/// Whether the process `pid` started another that still runs. A tree does not tell: what
+/// the PowerShell of the Microsoft Store starts is never in the tree of who started it.
+/// The console host Windows gives to a program with no console is not counted.
+#[cfg(windows)]
+pub fn has_children(pid: u32) -> bool {
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp as list;
+    // SAFETY: a list of the processes of now, ours until it is closed below.
+    let all = unsafe { list::CreateToolhelp32Snapshot(list::TH32CS_SNAPPROCESS, 0) };
+    if all == INVALID_HANDLE_VALUE {
+        return false;
+    }
+    // SAFETY: zeroed is a valid value of this plain C struct.
+    let mut one: list::PROCESSENTRY32W = unsafe { std::mem::zeroed() };
+    one.dwSize = std::mem::size_of_val(&one) as u32;
+    // SAFETY: the list is open and `one` says its own size, here and in the loop.
+    let mut more = unsafe { list::Process32FirstW(all, &raw mut one) } != 0;
+    let mut found = false;
+    while more && !found {
+        let name = one.szExeFile.split(|unit| *unit == 0).next().unwrap_or(&[]);
+        let host = String::from_utf16_lossy(name).eq_ignore_ascii_case("conhost.exe");
+        found = one.th32ParentProcessID == pid && one.th32ProcessID != pid && !host;
+        // SAFETY: as above.
+        more = unsafe { list::Process32NextW(all, &raw mut one) } != 0;
+    }
+    // SAFETY: opened above, closed once.
+    unsafe { CloseHandle(all) };
+    found
+}
+
 impl ProcessTree {
     #[note("tree-processtree-adopt")]
     #[cfg(target_os = "windows")]

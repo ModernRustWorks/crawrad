@@ -1877,7 +1877,7 @@ live_design! {
             }
             edit1_vis = <View> {
                 width: Fit, height: Fit
-                edit1 = <TextInput> {
+                edit1 = <CrawradTextField> {
                     margin: {left: 280, top: 550}
                     width: 230, height: 44
                     padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 6.0 }
@@ -1887,7 +1887,7 @@ live_design! {
             }
             memo1_vis = <View> {
                 width: Fit, height: Fit
-                memo1 = <TextInput> {
+                memo1 = <CrawradTextField> {
                     margin: {left: 540, top: 706}
                     width: 230, height: 90
                     padding: { left: 6.0, right: 6.0 }
@@ -1897,7 +1897,7 @@ live_design! {
             }
             mask_edit1_vis = <View> {
                 width: Fit, height: Fit
-                mask_edit1 = <TextInput> {
+                mask_edit1 = <CrawradTextField> {
                     margin: {left: 1060, top: 373}
                     width: 230, height: 44
                     padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 6.0 }
@@ -1909,7 +1909,7 @@ live_design! {
                 margin: {left: 20, top: 132}
                 width: 230, height: 44
                 flow: Overlay, align: { x: 1.0, y: 0.0 }
-                spin_edit1_edit = <TextInput> { width: Fill, height: 44, margin: 0.0, padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 38.0 }, empty_text: "" }
+                spin_edit1_edit = <CrawradTextField> { width: Fill, height: 44, margin: 0.0, padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 38.0 }, empty_text: "" }
                 spin_edit1_steps = <View> {
                     width: 32.0, height: Fill, flow: Right, spacing: 0.0, margin: 0.0
                     spin_edit1_up_cell = <View> { width: Fill, height: Fill, flow: Overlay, align: { x: 0.5, y: 0.5 }
@@ -2448,7 +2448,7 @@ live_design! {
                 margin: {left: 540, top: 644}
                 width: 230, height: 44
                 flow: Overlay, align: { x: 1.0, y: 0.0 }
-                date_time_picker1_edit = <TextInput> {
+                date_time_picker1_edit = <CrawradTextField> {
                     width: Fill, height: 44
                     margin: 0.0
                     padding: { top: 14.4, bottom: 0.0, left: 6.0, right: 26.0 }

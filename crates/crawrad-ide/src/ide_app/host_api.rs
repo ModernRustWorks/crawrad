@@ -18,15 +18,14 @@ impl IdeApp {
         let cargo_target = self.alvo_do_cargo();
         let tem_bin = (cargo_target.as_ref())
             .is_none_or(|(raiz, pacote)| crawrad_project::workspace::has_binary(raiz, pacote));
+        use crawrad_actions::DebugSession;
+        use crawrad_host::debug::Phase;
         let debug = match self.host.debug().phase() {
-            crawrad_host::debug::Phase::Stopped => crawrad_actions::DebugSession::Stopped,
-            crawrad_host::debug::Phase::Starting | crawrad_host::debug::Phase::Running => {
-                crawrad_actions::DebugSession::Running
-            }
-            _ if self.web_run.serving() || self.android_run.running() => {
-                crawrad_actions::DebugSession::Running
-            }
-            _ => crawrad_actions::DebugSession::None,
+            Phase::Stopped => DebugSession::Stopped,
+            Phase::Starting | Phase::Running => DebugSession::Running,
+            _ if self.web_run.serving() || self.android_run.running() => DebugSession::Running,
+            _ if self.terminal.running_program().is_some() => DebugSession::Running,
+            _ => DebugSession::None,
         };
         crawrad_actions::Project {
             has_binary: tem_bin,

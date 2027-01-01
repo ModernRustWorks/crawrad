@@ -1,8 +1,8 @@
 //! `project.build`'s subcommand, and the required parameters of a tool.
 
 use super::{
-    check_args, compiler_messages, dependencies, non_json_output, required, run_args, subcommand,
-    summary, why_it_failed,
+    append_failure, check_args, compiler_messages, dependencies, diagnostics, non_json_output,
+    once_each, required, run_args, subcommand, summary, why_it_failed,
 };
 use serde_json::json;
 
@@ -165,4 +165,58 @@ assertion `left == right` failed
 fn why_it_failed_returns_empty_for_empty_failure() {
     assert_eq!(why_it_failed(&[], ""), "");
     assert_eq!(why_it_failed(&[], "   \n  "), "");
+}
+
+/// The program and its tests are both built, so cargo says each error twice.
+#[test]
+fn a_message_said_for_the_program_and_its_tests_is_told_once() {
+    let boom = json!({ "level": "error", "message": "boom", "file": "src/a.rs", "line": 3 });
+    let below = json!({ "level": "error", "message": "boom", "file": "src/a.rs", "line": 9 });
+    let note = json!({ "level": "failure-note", "message": "For more information" });
+    let said = [
+        boom.clone(),
+        below.clone(),
+        note,
+        boom.clone(),
+        below.clone(),
+    ];
+    let once = once_each(said.into_iter());
+    assert_eq!(once, [boom, below], "the same words in another line stay");
+    assert!(once_each(std::iter::empty()).is_empty());
+
+    let text = append_failure("Collected 2.".to_string(), false, &once, "");
+    assert_eq!(text.matches("boom").count(), 2, "{text}");
+    assert!(
+        text.contains("src/a.rs:3") && text.contains("src/a.rs:9"),
+        "{text}"
+    );
+}
+
+/// The answer is read as text: a project that does not compile says why in it.
+#[test]
+fn the_diagnostics_of_a_broken_project_are_in_the_text() {
+    let dir = std::env::temp_dir().join(format!("crawrad_diag_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("src")).unwrap();
+    let manifest =
+        "[package]\nname = \"broken\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n";
+    std::fs::write(dir.join("Cargo.toml"), manifest).unwrap();
+    std::fs::write(dir.join("src/main.rs"), "fn main() { missing(); }\n").unwrap();
+    let (answer, said, _) = diagnostics(&dir).expect("cargo runs");
+    assert_eq!(answer["count"], 1, "{answer}");
+    assert!(
+        said.contains("missing") && said.contains("main.rs:1"),
+        "{said}"
+    );
+
+    std::fs::write(dir.join("src/main.rs"), "fn main() { let spare = 1; }\n").unwrap();
+    let (answer, said, _) = diagnostics(&dir).expect("cargo runs");
+    assert_eq!(answer["count"], 1, "{answer}");
+    assert!(said.contains("warning") && said.contains("spare"), "{said}");
+
+    std::fs::write(dir.join("src/main.rs"), "fn main() {}\n").unwrap();
+    let (answer, said, _) = diagnostics(&dir).expect("cargo runs");
+    assert_eq!(answer["count"], 0);
+    assert_eq!(said, "Collected 0 compiler diagnostics of broken.");
+    let _ = std::fs::remove_dir_all(&dir);
 }

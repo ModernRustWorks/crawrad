@@ -265,7 +265,7 @@ pub fn emit_dsl(
             // on being painted — its `set_visible` is makepad's empty default.
             "            {name}_vis = <View> {{\n\
              \x20               width: Fit, height: Fit\n\
-             \x20               {name} = <TextInput> {{\n\
+             \x20               {name} = <CrawradTextField> {{\n\
              \x20                   {pos}\n\
              \x20                   width: {w}, height: {h}\n\
              \x20                   padding: {{ left: {side:.1}, right: {side:.1} }}\n\
@@ -300,7 +300,7 @@ pub fn emit_dsl(
         // `needs_visibility_wrapper`, so both shapes must offer that id.
         "            {name}_vis = <View> {{\n\
          \x20               width: Fit, height: Fit\n\
-         \x20               {name} = <RoundedView> {{\n\
+         \x20               {name} = <CrawradFieldView> {{\n\
          \x20               {pos}\n\
          \x20               width: {w}, height: {h}\n\
          \x20               show_bg: true\n\

@@ -521,7 +521,7 @@ live_design! {
             }
             edit1_vis = <View> {
                 width: Fit, height: Fit
-                edit1 = <TextInput> {
+                edit1 = <CrawradTextField> {
                     margin: {left: 24, top: 56}
                     width: 240, height: 24
                     padding: { top: 4.4, bottom: 0.0, left: 6.0, right: 6.0 }

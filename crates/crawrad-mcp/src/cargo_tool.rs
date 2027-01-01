@@ -62,26 +62,8 @@ fn format_diagnostic(d: &Value) -> String {
 
 #[note("cargo-tool-why-it-failed")]
 pub fn why_it_failed(diagnostics: &[Value], output: &str) -> String {
-    let errors: Vec<&Value> = diagnostics
-        .iter()
-        .filter(|d| d.get("level").and_then(Value::as_str) == Some("error"))
-        .collect();
-    if !errors.is_empty() {
-        let warnings: Vec<&Value> = diagnostics
-            .iter()
-            .filter(|d| d.get("level").and_then(Value::as_str) == Some("warning"))
-            .collect();
-        let total = errors.len() + warnings.len();
-        let mut lines: Vec<String> = errors
-            .into_iter()
-            .chain(warnings)
-            .take(20)
-            .map(format_diagnostic)
-            .collect();
-        if total > 20 {
-            lines.push(format!("... and {} more", total - 20));
-        }
-        return lines.join("\n");
+    if diagnostics.iter().any(|d| d["level"] == "error") {
+        return told(diagnostics);
     }
 
     let all: Vec<&str> = output.lines().filter(|l| !l.trim().is_empty()).collect();
@@ -305,12 +287,39 @@ pub fn build(dir: &Path, args: &Value) -> Ran {
 pub fn diagnostics(dir: &Path) -> Ran {
     let out =
         cargo(dir, check_args()).map_err(|e| format!("Failed to collect diagnostics: {e}"))?;
-    let diagnostics: Vec<Value> = compiler_messages(&out.stdout).iter().map(summary).collect();
+    let diagnostics = once_each(compiler_messages(&out.stdout).iter().map(summary));
     let n = diagnostics.len();
     let project = working_on(dir, None);
+    let said = format!(
+        "Collected {n} compiler diagnostics of {project}.\n{}",
+        told(&diagnostics)
+    );
+    let said = said.trim_end().to_string();
     let answer = json!({ "project": project, "diagnostics": diagnostics, "count": n });
-    let said = format!("Collected {n} compiler diagnostics of {project}.");
     Ok((answer, said, true))
+}
+
+/// The errors and then the warnings, a line each, up to twenty.
+fn told(diagnostics: &[Value]) -> String {
+    let of = |level: &'static str| diagnostics.iter().filter(move |d| d["level"] == level);
+    let all: Vec<&Value> = of("error").chain(of("warning")).collect();
+    let mut lines: Vec<String> = all.iter().take(20).map(|d| format_diagnostic(d)).collect();
+    if all.len() > 20 {
+        lines.push(format!("... and {} more", all.len() - 20));
+    }
+    lines.join("\n")
+}
+
+/// The same message comes once for each thing that is built: the program and its tests.
+/// A note on how to read about an error is not a message about the code.
+pub(crate) fn once_each(messages: impl Iterator<Item = Value>) -> Vec<Value> {
+    let mut once: Vec<Value> = Vec::new();
+    for message in messages {
+        if message["level"] != "failure-note" && !once.contains(&message) {
+            once.push(message);
+        }
+    }
+    once
 }
 
 #[note("cargo-tool-dependencies")]

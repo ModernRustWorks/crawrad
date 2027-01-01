@@ -13,7 +13,7 @@ impl MakepadComponentCodegen for ColorDialogCodegen {
     }
 
     fn struct_definition(&self) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ColorDialog").expect("ColorDialog desc");
         let fields = state::fields_of(desc);
         let body = crate::targets::makepad::state::struct_lines(&fields);
@@ -35,7 +35,7 @@ impl ColorDialog {{
     }
 
     fn emit_default(&self, node: &Node) -> String {
-        let r = crawrad_registry::Registry::builtin();
+        let r = crawrad_registry::Registry::shared();
         let desc = r.get("ColorDialog").expect("ColorDialog desc");
         let mut inits: Vec<String> = state::inits_of(node, desc)
             .iter()

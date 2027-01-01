@@ -73,7 +73,10 @@ fn terminal_model_supports_multiple_shells_and_splits() {
     assert_eq!(term.active_session().unwrap().title, "wsl");
 
     term.open_shell(ShellType::GitBash, "/d/CrawRAD");
-    assert_eq!(term.active_session().unwrap().title, "git-bash");
+    assert_eq!(
+        term.active_session().unwrap().title,
+        ShellType::GitBash.display_name()
+    );
 
     assert_eq!(term.sessions.len(), 5);
 
