@@ -525,6 +525,11 @@ pub fn no_form_words(is_game: bool, framework_missing: bool) -> [&'static str; 3
 pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) -> Option<String> {
     let inst = crate::installed::ide_catalog();
     let mut missing = Vec::new();
+    // Not `cargo add`: see `manifest_dependency`.
+    let add = |dep: &crawrad_codegen::Dependencia| {
+        let why = crate::manifest_dependency::add(destination, dep).err()?;
+        Some(format!("`{}` was not added: {why}", dep.nome()))
+    };
     let target = crate::generator::active_target();
     // The same question generation asked: a project with a schema snapshot
     // checks its datasets' SQL, and that needs `portadb-derive` (#154).
@@ -542,11 +547,7 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
         crawrad_codegen::documento_tem_bindings(doc),
     );
     for dep in missing_dependencies(&manifest, framework_deps) {
-        let mut args = vec!["add".to_string()];
-        args.extend(dep.args_cargo_add());
-        if let Err(e) = cargo_with_output(&args, destination) {
-            missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
-        }
+        missing.extend(add(&dep));
     }
 
     // What the built-in components on the form need (a bound Grid).
@@ -559,50 +560,37 @@ pub fn third_party_dependencies(doc: &crawrad_ir::Document, destination: &Path) 
             target,
         ),
     ) {
-        let mut args = vec!["add".to_string()];
-        args.extend(dep.args_cargo_add());
-        if let Err(e) = cargo_with_output(&args, destination) {
-            missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
-        }
+        missing.extend(add(&dep));
     }
     // The driver of the database server the form reads. A project that already has
     // `portadb` for another database gets the feature that is missing.
     if let Some(dep) = crawrad_codegen::driver_dependency(doc, &inst.catalog)
         && !has_features(&manifest, &dep)
     {
-        let mut args = vec!["add".to_string()];
-        args.extend(dep.args_cargo_add());
-        if let Err(e) = cargo_with_output(&args, destination) {
-            missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
-        }
+        missing.extend(add(&dep));
     }
     // A project with `locales/*.toml` gets a `src/locales.rs` that asks the
     // system its language through `sys-locale` (#414).
     if !crate::locales::read_all(destination).is_empty() {
         for dep in missing_dependencies(&manifest, crawrad_codegen::locale_dependencies()) {
-            let mut args = vec!["add".to_string()];
-            args.extend(dep.args_cargo_add());
-            if let Err(e) = cargo_with_output(&args, destination) {
-                missing.push(format!("`cargo add` for `{}` failed: {e}", dep.nome()));
-            }
+            missing.extend(add(&dep));
         }
     }
     for c in crawrad_codegen::classes_de_terceiro(doc, &inst.catalog) {
-        if let Some(p) = inst.origin.get(c) {
-            if p.starts_with(destination.parent().unwrap_or(destination))
-                && let Err(e) = workspace::join_workspace(p)
-            {
-                missing.push(e);
-            }
-            let args = ["add", "--path", &p.to_string_lossy()].map(String::from);
-            if let Err(e) = cargo_with_output(&args, destination) {
-                missing.push(format!("`cargo add --path` for `{c}` failed: {e}"));
-            }
-        } else {
+        let source = inst.origin.get(c);
+        let Some((p, name)) = source.and_then(|p| Some((p, crate::doc_note::crate_name_of(p)?)))
+        else {
             missing.push(format!("`{c}` has no crate to depend on"));
+            continue;
+        };
+        missing.extend(add(&crawrad_codegen::Dependencia::caminho(name, p)));
+        if p.starts_with(destination.parent().unwrap_or(destination))
+            && let Err(e) = workspace::join_workspace(p)
+        {
+            missing.push(e);
         }
     }
-    // What `cargo add` wrote by path is pinned like the rest (#355).
+    // What was written by path is pinned like the rest (#355).
     missing.extend(generator::pin_crates(destination));
     (!missing.is_empty()).then(|| missing.join("; "))
 }
